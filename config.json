@@ -1,0 +1,59 @@
+{
+  "view": {
+    "title": "Wood stove",
+    "path": "stove",
+    "icon": "mdi:fireplace"
+  },
+  "unit": "°F",
+  "entities": {
+    "flue": "sensor.wood_stove_flue_temperature",
+    "wifi": "sensor.wood_stove_wifi_signal",
+    "uptime": "sensor.wood_stove_uptime",
+    "flueHighLastHour": "sensor.wood_stove_flue_high_last_hour",
+    "flueAverageLastHour": "sensor.wood_stove_flue_average_last_hour",
+    "flueLowLastHour": "sensor.wood_stove_flue_low_last_hour",
+    "hotBurnRange": "binary_sensor.wood_stove_hot_burn_range",
+    "hotBurnToday": "sensor.wood_stove_hot_burn_today",
+    "hotBurnCount": "counter.wood_stove_hot_burns",
+    "lastHotBurn": "input_datetime.wood_stove_last_hot_burn",
+    "burnDays": "input_text.wood_stove_burn_days"
+  },
+  "flue": {
+    "target": [550, 750],
+    "scaleMax": 1200,
+    "chartMax": "~1000",
+    "offlineLabel": "Sensor offline",
+    "bands": [
+      { "below": 100, "label": "Stove out", "color": "rgba(235,235,245,0.70)" },
+      { "below": 400, "label": "Too cool, open the air", "color": "#8ab4ff" },
+      { "below": 550, "label": "Warming up", "color": "#ffc27a" },
+      { "below": 750, "label": "Sweet spot", "color": "#ff9a3c" },
+      { "below": 900, "label": "Hot, right for a hot burn", "color": "#ff7a1a" },
+      { "below": 1050, "label": "Too hot, turn the air down", "color": "#ff5a4d" },
+      { "below": 1112, "label": "Near probe limit, reading unreliable", "color": "#ff5a4d" },
+      { "below": null, "label": "Probe limit reached", "color": "#ff5a4d" }
+    ]
+  },
+  "hotBurn": {
+    "from": 750,
+    "minutes": 35,
+    "burnAbove": 120,
+    "reloadAbove": 400,
+    "middayAbove": 350,
+    "showDays": 7,
+    "keepDays": 14,
+    "barScaleMax": 45
+  },
+  "rooms": [],
+  "roomBands": [
+    { "below": 66, "color": "#9cc4ff" },
+    { "below": 70, "color": "#c3dbff" },
+    { "below": 72, "color": "rgba(255,255,255,0.94)" },
+    { "below": 74, "color": "#ffe6c4" },
+    { "below": 77, "color": "#ffd08a" },
+    { "below": 80, "color": "#ffab66" },
+    { "below": null, "color": "#ff8a7d" }
+  ],
+  "thermostatHumidity": null,
+  "footnote": "A hot burn dries out creosote in the stovepipe and chimney. HearthStone asks for the stove on high for 35 to 45 minutes, once or twice a day, and gives no temperature. Stove forums put it anywhere from 600 to 700°F for 15 to 20 minutes up to 800 to 900°F for 30 to 45. A day counts here once the flue has spent 35 minutes at 750°F or above. It does not make up for slow, smouldering fires.\n\nRanges follow [Condar's flue guidance](https://www.condar.com/Probe-Instructions-EN.html), the HearthStone Manchester 8361 manual (pages 20 and 22) and the [Hearth.com flue temperature guide](https://www.hearth.com/talk/wiki/what-is-a-safe-flue-temp-what-is-too-hot/). The probe is rated to 1112°F; readings near that are unreliable."
+}

@@ -1,0 +1,66 @@
+# Wood Stove Flue Temperature Probe (ESP32-C3 Variant, ESPHome)
+#
+# Hardware: ESP32-C3 (SuperMini or ESP32-C3-DevKitM-1) + MAX6675 K-type thermocouple breakout.
+# Uses non-strapping FSPI pins (GPIO4/GPIO5/GPIO7).
+#
+# Resulting entities in Home Assistant:
+#   sensor.wood_stove_flue_temperature
+#   sensor.wood_stove_wifi_signal
+#   sensor.wood_stove_uptime
+
+esphome:
+  name: wood-stove
+  friendly_name: Wood Stove
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key # optional; remove block if not using API encryption
+
+ota:
+  - platform: esphome
+    password: !secret ota_password # optional; remove line if not using an OTA password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  ap:
+    ssid: "Wood-Stove-Fallback"
+    password: !secret fallback_ap_password
+
+captive_portal:
+
+# Optional: turn your stove probe into a Home Assistant Bluetooth Proxy for nearby BLE room sensors.
+# esp32_ble_tracker:
+#   scan_parameters:
+#     active: true
+# bluetooth_proxy:
+#   active: true
+
+# MAX6675 thermocouple wiring (ESP32-C3):
+#   SCK -> GPIO4
+#   SO  -> GPIO5
+#   CS  -> GPIO7
+spi:
+  clk_pin: GPIO4
+  miso_pin: GPIO5
+
+sensor:
+  - platform: max6675
+    name: "Flue Temperature"
+    cs_pin: GPIO7
+    update_interval: 15s
+
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    update_interval: 60s
+
+  - platform: uptime
+    name: "Uptime"

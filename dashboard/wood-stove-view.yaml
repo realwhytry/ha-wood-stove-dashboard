@@ -1,0 +1,777 @@
+# Wood Stove Dashboard View (Home Assistant Sections View)
+# Generated from config.json by `npm run build`. Edit config.json and re-run to customize.
+#
+# Required HACS frontend plugins (no custom HA theme needed; use HA dark mode):
+#   - card-mod
+#   - apexcharts-card
+#   - stack-in-card
+#
+# Entities expected (provided by packages/wood_stove.yaml and esphome/wood-stove.yaml):
+#   - sensor.wood_stove_flue_temperature
+#   - sensor.wood_stove_wifi_signal
+#   - sensor.wood_stove_uptime
+#   - sensor.wood_stove_flue_high_last_hour
+#   - sensor.wood_stove_flue_average_last_hour
+#   - sensor.wood_stove_flue_low_last_hour
+#   - sensor.wood_stove_hot_burn_today
+#   - input_text.wood_stove_burn_days
+#
+title: Wood stove
+path: stove
+icon: 'mdi:fireplace'
+type: sections
+max_columns: 3
+background:
+  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAwIiBoZWlnaHQ9IjEyMDAiIHByZXNlcnZlQXNwZWN0UmF0aW89Im5vbmUiPjxkZWZzPjxyYWRpYWxHcmFkaWVudCBpZD0iYSIgY3g9IjEyJSIgY3k9IjQlIiByPSI3MCUiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzFkMmE0NCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzFkMmE0NCIgc3RvcC1vcGFjaXR5PSIwIi8+PC9yYWRpYWxHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9ImIiIGN4PSI4OCUiIGN5PSIzMCUiIHI9IjU1JSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmEyMzM4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMmEyMzM4IiBzdG9wLW9wYWNpdHk9IjAiLz48L3JhZGlhbEdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjMGEwYzExIi8+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNhKSIvPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjYikiLz48L3N2Zz4='
+  size: cover
+  attachment: fixed
+sections:
+  - cards:
+      - type: 'custom:stack-in-card'
+        mode: vertical
+        keep:
+          background: true
+          border_radius: false
+          margin: false
+          outer_padding: false
+        cards:
+          - type: markdown
+            content: |-
+              ###### Flue temperature
+
+              # {% set t = states('sensor.wood_stove_flue_temperature') | float(-999) %}{{ (t | round(0) | int) ~ '°F' if t != -999 else '—' }}
+
+              {% set t = states('sensor.wood_stove_flue_temperature') | float(-999) %}{% if t == -999 %}Sensor offline{% elif t < 100 %}Stove out{% elif t < 400 %}Too cool, open the air{% elif t < 550 %}Warming up{% elif t < 750 %}Sweet spot{% elif t < 900 %}Hot, right for a hot burn{% elif t < 1050 %}Too hot, turn the air down{% elif t < 1112 %}Near probe limit, reading unreliable{% else %}Probe limit reached{% endif %}
+
+              <table><tr><th colspan="2">Last hour</th></tr><tr><td>High</td><td>{% set live = states('sensor.wood_stove_flue_temperature') | float(-999) %}{% set valid = state_attr('sensor.wood_stove_flue_high_last_hour', 'source_value_valid') %}{% set t = states('sensor.wood_stove_flue_high_last_hour') | float(-999) %}{{ (t | round(0) | int) ~ '°' if live != -999 and valid is not sameas false and t != -999 else '—' }}</td></tr><tr><td>Average</td><td>{% set live = states('sensor.wood_stove_flue_temperature') | float(-999) %}{% set valid = state_attr('sensor.wood_stove_flue_average_last_hour', 'source_value_valid') %}{% set t = states('sensor.wood_stove_flue_average_last_hour') | float(-999) %}{{ (t | round(0) | int) ~ '°' if live != -999 and valid is not sameas false and t != -999 else '—' }}</td></tr><tr><td>Low</td><td>{% set live = states('sensor.wood_stove_flue_temperature') | float(-999) %}{% set valid = state_attr('sensor.wood_stove_flue_low_last_hour', 'source_value_valid') %}{% set t = states('sensor.wood_stove_flue_low_last_hour') | float(-999) %}{{ (t | round(0) | int) ~ '°' if live != -999 and valid is not sameas false and t != -999 else '—' }}</td></tr></table>
+
+              <div><span>0°</span><span>550°</span><span>750°</span><span>900°</span><span>1200°</span></div>
+            card_mod:
+              style:
+                .: 'ha-card { background: none; border: none; box-shadow: none; padding: 4px 6px 4px; position: relative; } ha-card::before { content: ''''; position: absolute; left: 22px; right: 22px; bottom: 42px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, rgba(255,255,255,0.12) 45.8%, rgba(255,154,60,0.55) 45.8%, rgba(255,154,60,0.55) 62.5%, rgba(255,122,26,0.32) 62.5%, rgba(255,122,26,0.32) 75.0%, rgba(255,90,77,0.42) 75.0%); } ha-card::after { content: ''''; position: absolute; bottom: 38px; left: calc(22px + (100% - 44px) * {{ [[states(''sensor.wood_stove_flue_temperature'') | float(0), 0] | max, 1200] | min / 1200 }}); width: 12px; height: 12px; margin-left: -6px; border-radius: 50%; background: {% set t = states(''sensor.wood_stove_flue_temperature'') | float(-999) %}{% if t == -999 %}rgba(235,235,245,0.50){% elif t < 100 %}rgba(235,235,245,0.70){% elif t < 400 %}#8ab4ff{% elif t < 550 %}#ffc27a{% elif t < 750 %}#ff9a3c{% elif t < 900 %}#ff7a1a{% elif t < 1050 %}#ff5a4d{% elif t < 1112 %}#ff5a4d{% else %}#ff5a4d{% endif %}; opacity: {{ 0 if (states(''sensor.wood_stove_flue_temperature'') | float(-999)) == -999 else 1 }}; box-shadow: 0 0 0 3px rgba(10,12,17,0.65); transition: left 1s ease, opacity 200ms ease; } @media (prefers-reduced-motion: reduce) { ha-card::after { transition: none; } }'
+                ha-markdown$: ':host, ha-markdown-element, ha-markdown-element * { cursor: default !important; -webkit-user-select: none !important; user-select: none !important; } a, a * { cursor: pointer !important; } h6 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(235,235,245,0.70); } h1 { margin: 6px 0 2px; font-size: 62px; line-height: 1; font-weight: 200; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; color: {% set t = states(''sensor.wood_stove_flue_temperature'') | float(-999) %}{% if t == -999 %}rgba(235,235,245,0.50){% elif t < 100 %}rgba(235,235,245,0.70){% elif t < 400 %}#8ab4ff{% elif t < 550 %}#ffc27a{% elif t < 750 %}#ff9a3c{% elif t < 900 %}#ff7a1a{% elif t < 1050 %}#ff5a4d{% elif t < 1112 %}#ff5a4d{% else %}#ff5a4d{% endif %}; } p { margin: 0; font-size: 15px; color: rgba(255,255,255,0.94); } ha-markdown-element > div { display: block; grid-column: 1 / -1; position: relative; height: 14px; margin-top: 26px; font-size: 10px; font-weight: 500; line-height: 14px; font-variant-numeric: tabular-nums; color: rgba(235,235,245,0.50); pointer-events: none; } ha-markdown-element > div span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; } ha-markdown-element > div span:nth-child(1) { left: 0; transform: none; } ha-markdown-element > div span:nth-child(2) { left: 45.8%; color: rgba(235,235,245,0.70); } ha-markdown-element > div span:nth-child(3) { left: 62.5%; color: rgba(235,235,245,0.70); } ha-markdown-element > div span:nth-child(4) { left: 75.0%; } ha-markdown-element > div span:nth-child(5) { left: 100%; transform: translateX(-100%); } ha-markdown-element { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: start; container-type: inline-size; } h6, h1, p { grid-column: 1; } table { grid-column: 2; grid-row: 1 / span 3; align-self: center; margin: 0 !important; border-collapse: separate !important; border-spacing: 0; border: none !important; border-left: 1px solid rgba(255,255,255,0.12) !important; padding-left: 16px; font-variant-numeric: tabular-nums; --markdown-table-border-color: transparent; } tr, th, td { border: none !important; background: none !important; } th { padding: 0 0 6px; text-align: left; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(235,235,245,0.70); } td { padding: 2px 0; font-size: 13px; line-height: 22px; color: rgba(235,235,245,0.70); } td + td { padding-left: 16px; text-align: right; font-size: 19px; font-weight: 300; letter-spacing: -0.01em; color: rgba(255,255,255,0.94); } p { text-wrap: balance; } h1 { font-size: min(62px, 13cqi); } @container (max-width: 280px) { ha-markdown-element { grid-template-columns: 1fr; } table { grid-column: 1; grid-row: 4; margin-top: 12px !important; border-left: none !important; border-top: 1px solid rgba(255,255,255,0.12) !important; padding: 10px 0 0; width: 100%; } }'
+        grid_options:
+          columns: full
+        card_mod:
+          style: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; padding: 14px 14px 8px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+      - type: heading
+        heading: Last hour
+        heading_style: subtitle
+        visibility:
+          - condition: screen
+            media_query: '(max-width: 767px)'
+      - type: 'custom:apexcharts-card'
+        graph_span: 1h
+        update_interval: 30s
+        experimental:
+          color_threshold: true
+        header:
+          show: false
+        apex_config:
+          chart:
+            height: 240
+          legend:
+            show: false
+          grid:
+            borderColor: 'rgba(255,255,255,0.06)'
+            strokeDashArray: 0
+            xaxis:
+              lines:
+                show: false
+          xaxis:
+            labels:
+              format: 'h:mm'
+            axisBorder:
+              show: false
+            axisTicks:
+              show: false
+          tooltip:
+            x:
+              format: 'h:mm a'
+          annotations:
+            yaxis:
+              - 'y': 400
+                y2: 550
+                fillColor: '#ffc27a'
+                opacity: 0.05
+                borderColor: transparent
+                label:
+                  text: Warming up
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: 18
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+              - 'y': 550
+                y2: 750
+                fillColor: '#ff9a3c'
+                opacity: 0.1
+                borderColor: transparent
+                label:
+                  text: Sweet spot
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: 18
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+              - 'y': 750
+                y2: 900
+                fillColor: '#ff7a1a'
+                opacity: 0.06
+                borderColor: transparent
+                label:
+                  text: Hot
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: 18
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+              - 'y': 900
+                borderColor: '#ff5a4d'
+                strokeDashArray: 4
+                label:
+                  text: Too hot · 900°F
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: -6
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+        yaxis:
+          - min: 0
+            max: '~1000'
+            decimals: 0
+            apex_config:
+              forceNiceScale: true
+              tickAmount: 5
+        series:
+          - entity: sensor.wood_stove_flue_temperature
+            name: Flue
+            type: line
+            curve: smooth
+            stroke_width: 3
+            extend_to: now
+            float_precision: 0
+            show:
+              extremas: true
+            color_threshold:
+              - value: 100
+                color: '#8ab4ff'
+              - value: 400
+                color: '#ffc27a'
+              - value: 550
+                color: '#ff9a3c'
+              - value: 750
+                color: '#ff7a1a'
+              - value: 900
+                color: '#ff5a4d'
+        grid_options:
+          columns: full
+        card_mod:
+          style: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; padding-top: 8px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+        visibility:
+          - condition: screen
+            media_query: '(max-width: 767px)'
+      - type: heading
+        heading: Last 24 hours
+        heading_style: subtitle
+        visibility:
+          - condition: screen
+            media_query: '(max-width: 767px)'
+      - type: 'custom:apexcharts-card'
+        graph_span: 24h
+        cache: false
+        header:
+          show: false
+        apex_config:
+          chart:
+            height: 260
+          legend:
+            show: false
+          grid:
+            borderColor: 'rgba(255,255,255,0.06)'
+            strokeDashArray: 0
+            xaxis:
+              lines:
+                show: false
+          xaxis:
+            tickAmount: 6
+            axisBorder:
+              show: false
+            axisTicks:
+              show: false
+            labels:
+              format: h tt
+              hideOverlappingLabels: true
+          annotations:
+            yaxis:
+              - 'y': 550
+                y2: 750
+                fillColor: '#ff9a3c'
+                opacity: 0.1
+                borderColor: transparent
+                label:
+                  text: Sweet spot
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: 18
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+              - 'y': 900
+                borderColor: '#ff5a4d'
+                strokeDashArray: 4
+                label:
+                  text: Too hot · 900°F
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: -6
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+        yaxis:
+          - min: 0
+            max: '~1000'
+            decimals: 0
+            apex_config:
+              forceNiceScale: true
+              tickAmount: 5
+        series:
+          - entity: sensor.wood_stove_flue_temperature
+            name: Flue
+            type: area
+            curve: smooth
+            stroke_width: 2
+            color: '#ff9a3c'
+            opacity: 0.18
+            group_by:
+              func: avg
+              duration: 5min
+        grid_options:
+          columns: full
+        card_mod:
+          style: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; padding-top: 8px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+        visibility:
+          - condition: screen
+            media_query: '(max-width: 767px)'
+      - type: 'custom:stack-in-card'
+        mode: vertical
+        keep:
+          background: true
+          border_radius: false
+          margin: false
+          outer_padding: false
+        cards:
+          - type: markdown
+            content: |-
+              ###### Hot burn · 750°F and above
+
+              # {% set h = states('sensor.wood_stove_hot_burn_today') | float(0) %}{% set m = (h * 60) | int %}{{ 'Done today' if h >= 0.5833 else m ~ ' of 35 min today' }}
+            card_mod:
+              style:
+                .: 'ha-card { background: none; border: none; box-shadow: none; } ha-card { padding: 4px 6px 20px; position: relative; } ha-card::before { content: ''''; position: absolute; left: 22px; right: 22px; bottom: 16px; height: 4px; border-radius: 2px; background: linear-gradient(90deg, rgba(255,122,26,0.90) {{ [(states(''sensor.wood_stove_hot_burn_today'') | float(0) / 0.5833) * 100, 100] | min }}%, rgba(255,255,255,0.12) {{ [(states(''sensor.wood_stove_hot_burn_today'') | float(0) / 0.5833) * 100, 100] | min }}%); }'
+                ha-markdown$: ':host, ha-markdown-element, ha-markdown-element * { cursor: default !important; -webkit-user-select: none !important; user-select: none !important; } a, a * { cursor: pointer !important; } h6 { margin: 0; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(235,235,245,0.70); } h1 { margin: 6px 0 0; font-size: 30px; line-height: 1.1; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.94); }'
+          - type: markdown
+            content: |-
+              {%- set raw = states('input_text.wood_stove_burn_days') -%}{%- set today = now().strftime('%Y-%m-%d') -%}{%- set cur = (states('sensor.wood_stove_hot_burn_today') | float(0) * 60) | int -%}{%- set ns = namespace(rows=[]) -%}{%- for part in (raw.split(',') if raw and raw not in ['unknown', 'unavailable'] else []) -%}{%- set kv = part.split(':') -%}{%- if kv | length == 2 -%}{%- set m = ([kv[1] | int(0), cur] | max) if kv[0] == today else (kv[1] | int(0)) -%}{%- set ns.rows = ns.rows + [[kv[0], m]] -%}{%- endif -%}{%- endfor -%}{%- set recent = (ns.rows | sort(attribute=0) | reverse | list)[:7] -%}###### Recent burn days · over 120°F
+
+              {% if recent | length == 0 %}No burn days recorded yet.{% else %}<div><span></span><span><i>35 min</i></span><span></span></div>
+
+              {% for d, m in recent %}{% set dt = strptime(d, '%Y-%m-%d') %}- **{{ 'Today' if d == today else dt.strftime('%a, %b %-d') }}** *{{ m }} min*
+              {% endfor %}{% endif %}
+            card_mod:
+              style:
+                .: 'ha-card { background: none; border: none; box-shadow: none; } ha-card { padding: 0 6px 6px; }'
+                ha-markdown$: ':host, ha-markdown-element, ha-markdown-element * { cursor: default !important; -webkit-user-select: none !important; user-select: none !important; } a, a * { cursor: pointer !important; } h6 { margin: 0 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(235,235,245,0.70); } p { margin: 4px 0 0; font-size: 13px; color: rgba(235,235,245,0.50); } ha-markdown-element > div { display: grid; grid-template-columns: 6.4em 1fr 3.6em; column-gap: 12px; height: 14px; margin-bottom: 2px; } ha-markdown-element > div span:nth-child(2) { position: relative; } ha-markdown-element > div i { position: absolute; left: 77.8%; top: 0; transform: translateX(-50%); font-style: normal; font-size: 10px; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; color: rgba(235,235,245,0.50); } ul { list-style: none; margin: 0 !important; padding: 0 !important; } li { display: grid; grid-template-columns: 6.4em 1fr 3.6em; column-gap: 12px; align-items: center; padding: 6px 0; font-size: 13px; font-variant-numeric: tabular-nums; } li strong { grid-column: 1; grid-row: 1; font-weight: var(--date-weight, 400); color: var(--date-color); white-space: nowrap; } li::before { content: ''''; grid-column: 2; grid-row: 1; height: 8px; border-radius: 4px; background: linear-gradient(90deg, transparent calc(77.8% - 0.5px), rgba(255,255,255,0.40) calc(77.8% - 0.5px), rgba(255,255,255,0.40) calc(77.8% + 0.5px), transparent calc(77.8% + 0.5px)), linear-gradient(90deg, var(--bar) var(--pct), rgba(255,255,255,0.08) var(--pct)); } li em { grid-column: 3; grid-row: 1; font-style: normal; text-align: right; color: var(--val-color); font-weight: var(--val-weight, 400); white-space: nowrap; }{%- set raw = states(''input_text.wood_stove_burn_days'') -%}{%- set today = now().strftime(''%Y-%m-%d'') -%}{%- set cur = (states(''sensor.wood_stove_hot_burn_today'') | float(0) * 60) | int -%}{%- set ns = namespace(rows=[]) -%}{%- for part in (raw.split('','') if raw and raw not in [''unknown'', ''unavailable''] else []) -%}{%- set kv = part.split('':'') -%}{%- if kv | length == 2 -%}{%- set m = ([kv[1] | int(0), cur] | max) if kv[0] == today else (kv[1] | int(0)) -%}{%- set ns.rows = ns.rows + [[kv[0], m]] -%}{%- endif -%}{%- endfor -%}{%- set recent = (ns.rows | sort(attribute=0) | reverse | list)[:7] -%}{%- for d, m in recent %} li:nth-child({{ loop.index }}) { --pct: {{ [(m / 45 * 100), 100] | min | round(1) }}%; --bar: {{ ''#ff7a1a'' if m >= 35 else ''rgba(255,154,60,0.55)'' }}; --val-color: {{ ''rgba(255,255,255,0.94)'' if m >= 35 else (''rgba(235,235,245,0.70)'' if m > 0 else ''rgba(235,235,245,0.50)'') }}; --val-weight: {{ 500 if m >= 35 else 400 }}; --date-color: {{ ''rgba(255,255,255,0.94)'' if d == today else ''rgba(235,235,245,0.70)'' }}; --date-weight: {{ 500 if d == today else 400 }}; }{%- endfor %}'
+        grid_options:
+          columns: full
+        card_mod:
+          style: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; padding: 10px 10px 6px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+      - type: heading
+        heading: Last 7 days
+        heading_style: subtitle
+        visibility:
+          - condition: screen
+            media_query: '(max-width: 767px)'
+      - type: 'custom:apexcharts-card'
+        graph_span: 7d
+        cache: false
+        header:
+          show: false
+        apex_config:
+          chart:
+            height: 240
+          legend:
+            show: true
+            position: bottom
+            labels:
+              colors: 'rgba(235,235,245,0.70)'
+          grid:
+            borderColor: 'rgba(255,255,255,0.06)'
+            strokeDashArray: 0
+            xaxis:
+              lines:
+                show: false
+          xaxis:
+            axisBorder:
+              show: false
+            axisTicks:
+              show: false
+            labels:
+              format: MMM d
+              hideOverlappingLabels: true
+          tooltip:
+            x:
+              format: 'ddd, MMM d · h:mm a'
+          annotations:
+            yaxis:
+              - 'y': 550
+                y2: 750
+                fillColor: '#ff9a3c'
+                opacity: 0.1
+                borderColor: transparent
+                label:
+                  text: Sweet spot
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: 18
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+              - 'y': 900
+                borderColor: '#ff5a4d'
+                strokeDashArray: 4
+                label:
+                  text: Too hot · 900°F
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: -6
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+        yaxis:
+          - min: 0
+            max: '~1000'
+            decimals: 0
+            apex_config:
+              forceNiceScale: true
+              tickAmount: 5
+        series:
+          - entity: sensor.wood_stove_flue_temperature
+            name: Hourly max
+            type: line
+            curve: smooth
+            stroke_width: 2.5
+            color: '#ff9a3c'
+            float_precision: 0
+            show:
+              legend_value: false
+            statistics:
+              type: max
+              period: hour
+              align: middle
+          - entity: sensor.wood_stove_flue_temperature
+            name: Hourly mean
+            type: line
+            curve: smooth
+            stroke_width: 1.5
+            color: 'rgba(235,235,245,0.58)'
+            float_precision: 0
+            show:
+              legend_value: false
+            statistics:
+              type: mean
+              period: hour
+              align: middle
+        grid_options:
+          columns: full
+        card_mod:
+          style: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; padding-top: 8px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+        visibility:
+          - condition: screen
+            media_query: '(max-width: 767px)'
+      - type: heading
+        heading: What the numbers mean
+        heading_style: subtitle
+      - type: markdown
+        content: |-
+          ###### Aim for 550 to 750°F
+
+          - **Under 100°** Stove out
+          - **100 to 400°** Too cool, open the air
+          - **400 to 550°** Warming up
+          - **550 to 750°** Sweet spot
+          - **750 to 900°** Hot, right for a hot burn
+          - **Over 900°** Too hot, turn the air down
+        grid_options:
+          columns: full
+        card_mod:
+          style:
+            .: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none; padding: 6px 6px 8px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+            ha-markdown$: ':host, ha-markdown-element, ha-markdown-element * { cursor: default !important; -webkit-user-select: none !important; user-select: none !important; } a, a * { cursor: pointer !important; } h6 { margin: 0 0 10px 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(235,235,245,0.70); } ul { list-style: none; margin: 0 !important; padding: 0 !important; } li { display: grid; grid-template-columns: 4px 6.6em 1fr; column-gap: 12px; align-items: center; padding: 9px 10px; border-radius: 12px; position: relative; font-size: 14px; font-variant-numeric: tabular-nums; color: rgba(235,235,245,0.70); transition: background-color 240ms ease; } li::before { content: ''''; height: 20px; border-radius: 2px; opacity: 0.55; background: var(--band); } li strong { font-weight: 500; color: rgba(235,235,245,0.70); } li:nth-child(1) { --band: rgba(235,235,245,0.70); } li:nth-child(2) { --band: #8ab4ff; } li:nth-child(3) { --band: #ffc27a; } li:nth-child(4) { --band: #ff9a3c; } li:nth-child(5) { --band: #ff7a1a; } li:nth-child(6) { --band: #ff5a4d; } li:nth-child({% set t = states(''sensor.wood_stove_flue_temperature'') | float(-999) %}{% if t == -999 %}0{% elif t < 100 %}1{% elif t < 400 %}2{% elif t < 550 %}3{% elif t < 750 %}4{% elif t < 900 %}5{% else %}6{% endif %}) { background: rgba(255,255,255,0.09); color: rgba(255,255,255,0.94); } li:nth-child({% set t = states(''sensor.wood_stove_flue_temperature'') | float(-999) %}{% if t == -999 %}0{% elif t < 100 %}1{% elif t < 400 %}2{% elif t < 550 %}3{% elif t < 750 %}4{% elif t < 900 %}5{% else %}6{% endif %})::before { opacity: 1; } li:nth-child({% set t = states(''sensor.wood_stove_flue_temperature'') | float(-999) %}{% if t == -999 %}0{% elif t < 100 %}1{% elif t < 400 %}2{% elif t < 550 %}3{% elif t < 750 %}4{% elif t < 900 %}5{% else %}6{% endif %}) strong { color: rgba(255,255,255,0.94); } li:nth-child({% set t = states(''sensor.wood_stove_flue_temperature'') | float(-999) %}{% if t == -999 %}0{% elif t < 100 %}1{% elif t < 400 %}2{% elif t < 550 %}3{% elif t < 750 %}4{% elif t < 900 %}5{% else %}6{% endif %})::after { content: ''''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; border: 1px solid var(--band); opacity: 0.55; } @media (prefers-reduced-motion: reduce) { li { transition: none; } }'
+      - type: heading
+        heading: The probe
+        heading_style: subtitle
+      - type: markdown
+        content: |-
+          - **{% set w = states('sensor.wood_stove_wifi_signal') | float(-999) %}{{ (w | round(0) | int) ~ ' dBm' if w != -999 else '—' }}** Wi-Fi signal
+          - **{% set raw = states('sensor.wood_stove_uptime') %}{% if raw | is_number %}{% set v = raw | float %}{% set u = state_attr('sensor.wood_stove_uptime', 'unit_of_measurement') %}{% set m = (v / 60 if u == 's' else (v * 60 if u == 'h' else (v * 1440 if u == 'd' else v))) | int %}{{ m // 1440 }}d {{ m % 1440 // 60 }}h {{ m % 60 }}m{% else %}{% set dt = raw | as_datetime %}{% if dt is not none %}{% set m = [((as_timestamp(now()) - as_timestamp(dt)) / 60) | int, 0] | max %}{{ m // 1440 }}d {{ m % 1440 // 60 }}h {{ m % 60 }}m{% else %}—{% endif %}{% endif %}** Running without a restart
+        grid_options:
+          columns: full
+        card_mod:
+          style:
+            .: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none; padding: 8px 4px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+            ha-markdown$: ':host, ha-markdown-element, ha-markdown-element * { cursor: default !important; -webkit-user-select: none !important; user-select: none !important; } a, a * { cursor: pointer !important; } ul { list-style: none; margin: 0 !important; padding: 0 !important; display: grid; grid-template-columns: repeat(2, 1fr); } li { display: flex; flex-direction: column; gap: 4px; padding: 2px 12px; font-size: 12px; line-height: 1.25; color: rgba(235,235,245,0.70); } li + li { border-left: 1px solid rgba(255,255,255,0.12); } li strong { font-size: 26px; line-height: 1.1; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.94); }'
+      - type: markdown
+        text_only: true
+        content: |-
+          A hot burn dries out creosote in the stovepipe and chimney. HearthStone asks for the stove on high for 35 to 45 minutes, once or twice a day, and gives no temperature. Stove forums put it anywhere from 600 to 700°F for 15 to 20 minutes up to 800 to 900°F for 30 to 45. A day counts here once the flue has spent 35 minutes at 750°F or above. It does not make up for slow, smouldering fires.
+
+          Ranges follow [Condar's flue guidance](https://www.condar.com/Probe-Instructions-EN.html), the HearthStone Manchester 8361 manual (pages 20 and 22) and the [Hearth.com flue temperature guide](https://www.hearth.com/talk/wiki/what-is-a-safe-flue-temp-what-is-too-hot/). The probe is rated to 1112°F; readings near that are unreliable.
+        grid_options:
+          columns: full
+        card_mod:
+          style: 'ha-card { --primary-text-color: rgba(235,235,245,0.70); font-size: 13px; padding: 4px; }'
+  - column_span: 2
+    cards:
+      - type: heading
+        heading: Last hour
+        heading_style: subtitle
+        visibility:
+          - condition: screen
+            media_query: 'not all and (max-width: 767px)'
+      - type: 'custom:apexcharts-card'
+        graph_span: 1h
+        update_interval: 30s
+        experimental:
+          color_threshold: true
+        header:
+          show: false
+        apex_config:
+          chart:
+            height: 240
+          legend:
+            show: false
+          grid:
+            borderColor: 'rgba(255,255,255,0.06)'
+            strokeDashArray: 0
+            xaxis:
+              lines:
+                show: false
+          xaxis:
+            labels:
+              format: 'h:mm'
+            axisBorder:
+              show: false
+            axisTicks:
+              show: false
+          tooltip:
+            x:
+              format: 'h:mm a'
+          annotations:
+            yaxis:
+              - 'y': 400
+                y2: 550
+                fillColor: '#ffc27a'
+                opacity: 0.05
+                borderColor: transparent
+                label:
+                  text: Warming up
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: 18
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+              - 'y': 550
+                y2: 750
+                fillColor: '#ff9a3c'
+                opacity: 0.1
+                borderColor: transparent
+                label:
+                  text: Sweet spot
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: 18
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+              - 'y': 750
+                y2: 900
+                fillColor: '#ff7a1a'
+                opacity: 0.06
+                borderColor: transparent
+                label:
+                  text: Hot
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: 18
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+              - 'y': 900
+                borderColor: '#ff5a4d'
+                strokeDashArray: 4
+                label:
+                  text: Too hot · 900°F
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: -6
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+        yaxis:
+          - min: 0
+            max: '~1000'
+            decimals: 0
+            apex_config:
+              forceNiceScale: true
+              tickAmount: 5
+        series:
+          - entity: sensor.wood_stove_flue_temperature
+            name: Flue
+            type: line
+            curve: smooth
+            stroke_width: 3
+            extend_to: now
+            float_precision: 0
+            show:
+              extremas: true
+            color_threshold:
+              - value: 100
+                color: '#8ab4ff'
+              - value: 400
+                color: '#ffc27a'
+              - value: 550
+                color: '#ff9a3c'
+              - value: 750
+                color: '#ff7a1a'
+              - value: 900
+                color: '#ff5a4d'
+        grid_options:
+          columns: full
+        card_mod:
+          style: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; padding-top: 8px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+        visibility:
+          - condition: screen
+            media_query: 'not all and (max-width: 767px)'
+      - type: heading
+        heading: Last 24 hours
+        heading_style: subtitle
+        visibility:
+          - condition: screen
+            media_query: 'not all and (max-width: 767px)'
+      - type: 'custom:apexcharts-card'
+        graph_span: 24h
+        cache: false
+        header:
+          show: false
+        apex_config:
+          chart:
+            height: 260
+          legend:
+            show: false
+          grid:
+            borderColor: 'rgba(255,255,255,0.06)'
+            strokeDashArray: 0
+            xaxis:
+              lines:
+                show: false
+          xaxis:
+            tickAmount: 6
+            axisBorder:
+              show: false
+            axisTicks:
+              show: false
+            labels:
+              format: h tt
+              hideOverlappingLabels: true
+          annotations:
+            yaxis:
+              - 'y': 550
+                y2: 750
+                fillColor: '#ff9a3c'
+                opacity: 0.1
+                borderColor: transparent
+                label:
+                  text: Sweet spot
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: 18
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+              - 'y': 900
+                borderColor: '#ff5a4d'
+                strokeDashArray: 4
+                label:
+                  text: Too hot · 900°F
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: -6
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+        yaxis:
+          - min: 0
+            max: '~1000'
+            decimals: 0
+            apex_config:
+              forceNiceScale: true
+              tickAmount: 5
+        series:
+          - entity: sensor.wood_stove_flue_temperature
+            name: Flue
+            type: area
+            curve: smooth
+            stroke_width: 2
+            color: '#ff9a3c'
+            opacity: 0.18
+            group_by:
+              func: avg
+              duration: 5min
+        grid_options:
+          columns: full
+        card_mod:
+          style: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; padding-top: 8px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+        visibility:
+          - condition: screen
+            media_query: 'not all and (max-width: 767px)'
+      - type: heading
+        heading: Last 7 days
+        heading_style: subtitle
+        visibility:
+          - condition: screen
+            media_query: 'not all and (max-width: 767px)'
+      - type: 'custom:apexcharts-card'
+        graph_span: 7d
+        cache: false
+        header:
+          show: false
+        apex_config:
+          chart:
+            height: 240
+          legend:
+            show: true
+            position: bottom
+            labels:
+              colors: 'rgba(235,235,245,0.70)'
+          grid:
+            borderColor: 'rgba(255,255,255,0.06)'
+            strokeDashArray: 0
+            xaxis:
+              lines:
+                show: false
+          xaxis:
+            axisBorder:
+              show: false
+            axisTicks:
+              show: false
+            labels:
+              format: MMM d
+              hideOverlappingLabels: true
+          tooltip:
+            x:
+              format: 'ddd, MMM d · h:mm a'
+          annotations:
+            yaxis:
+              - 'y': 550
+                y2: 750
+                fillColor: '#ff9a3c'
+                opacity: 0.1
+                borderColor: transparent
+                label:
+                  text: Sweet spot
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: 18
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+              - 'y': 900
+                borderColor: '#ff5a4d'
+                strokeDashArray: 4
+                label:
+                  text: Too hot · 900°F
+                  position: left
+                  textAnchor: start
+                  offsetX: 8
+                  offsetY: -6
+                  borderColor: transparent
+                  style:
+                    background: transparent
+                    color: 'rgba(235,235,245,0.70)'
+        yaxis:
+          - min: 0
+            max: '~1000'
+            decimals: 0
+            apex_config:
+              forceNiceScale: true
+              tickAmount: 5
+        series:
+          - entity: sensor.wood_stove_flue_temperature
+            name: Hourly max
+            type: line
+            curve: smooth
+            stroke_width: 2.5
+            color: '#ff9a3c'
+            float_precision: 0
+            show:
+              legend_value: false
+            statistics:
+              type: max
+              period: hour
+              align: middle
+          - entity: sensor.wood_stove_flue_temperature
+            name: Hourly mean
+            type: line
+            curve: smooth
+            stroke_width: 1.5
+            color: 'rgba(235,235,245,0.58)'
+            float_precision: 0
+            show:
+              legend_value: false
+            statistics:
+              type: mean
+              period: hour
+              align: middle
+        grid_options:
+          columns: full
+        card_mod:
+          style: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; padding-top: 8px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+        visibility:
+          - condition: screen
+            media_query: 'not all and (max-width: 767px)'

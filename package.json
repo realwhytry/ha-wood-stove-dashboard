@@ -1,0 +1,14 @@
+{
+  "name": "ha-wood-stove-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Glassmorphic Home Assistant Sections dashboard, companion package, and ESPHome probe config for monitoring a wood stove flue.",
+  "scripts": {
+    "build": "node src/build.mjs",
+    "check": "node src/verify.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
