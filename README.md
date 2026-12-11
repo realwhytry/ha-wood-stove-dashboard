@@ -26,14 +26,16 @@ A dark-glass Home Assistant dashboard view, companion HA package, and ESPHome th
 
 ## Hardware and wiring
 
-### Parts list (~$15-25 for the probe)
+### Parts list (~$20-40 per build, less via AliExpress)
 
 | Part | What to buy | Approx. cost |
 | --- | --- | --- |
-| Microcontroller | **ESP8266 Wemos D1 mini** *or* **ESP32-C3** (SuperMini / DevKitM-1) | $4-8 |
-| Thermocouple amplifier | **MAX6675** SPI breakout board (or **MAX31855** / **MAX31856** upgrade) | $4-10 |
-| Flue probe | **100 mm K-type thermocouple probe** (M6 or 1/8" NPT stainless probe, typically rated 0-600°C / 32-1112°F) | $8-15 |
-| Wiring and power | 5 female-to-female Dupont jumper wires + a standard 5V USB power brick and cable | $5 |
+| Microcontroller | **ESP8266 Wemos D1 mini** *or* **ESP32-C3** (SuperMini / DevKitM-1) | $4-10 |
+| Thermocouple amplifier | **MAX6675** SPI breakout (or **MAX31855** / **MAX31856** upgrade; genuine Adafruit boards run ~$15-18) | $4-9 |
+| Flue probe | **100 mm K-type thermocouple probe** (M6 or 1/8" NPT stainless probe, typically rated 0-600°C / 32-1112°F) | $10-15 |
+| Wiring and power | 5 female-to-female Dupont jumper wires + a spare 5V USB brick and cable | $0-6 |
+
+*(Buying single builds on Amazon can run slightly higher since boards and jumper packs are often sold in 2-3 packs; AliExpress can bring the total under $20 if you reuse a USB charger.)*
 
 Install the probe in the exhaust gas stream about 18-24 inches above the stove collar per [Condar's flue probe guidance](https://www.condar.com/Probe-Instructions-EN.html), and keep the ESP and MAX6675 mounted away from radiant heat (for example, on the wall behind the hearth or in a small project box near an outlet; standard K-type probes come with a 1-2 m braided lead).
 

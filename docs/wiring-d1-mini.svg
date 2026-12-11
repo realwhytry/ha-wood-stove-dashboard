@@ -30,7 +30,7 @@
 
   <!-- Header -->
   <text x="32" y="38" class="title">Option A: Wemos D1 mini (ESP8266) + MAX6675 Flue Probe</text>
-  <text x="32" y="57" class="sub">Reference build (~$15-25) | Config: esphome/wood-stove.yaml | Physical top-down pinout</text>
+  <text x="32" y="57" class="sub">Reference build (~$20-40) | Config: esphome/wood-stove.yaml | Physical top-down pinout</text>
 
   <!-- ==================== WEMOS D1 MINI PCB ==================== -->
   <!-- Wider PCB body (x=88..304, center=196) so pins have clean room around ESP-12F shield -->
