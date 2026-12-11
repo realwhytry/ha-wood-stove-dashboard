@@ -67,15 +67,22 @@ Uses [`esphome/wood-stove-esp32c3.yaml`](esphome/wood-stove-esp32c3.yaml) on sta
 | `CS` | `GPIO7` |
 | `SO` | `GPIO5` |
 
-### ESP options and upgrades
+### Option C: Expanded ESP32-C3 build (dual probes, local alarm, OLED, BLE proxy)
 
-Because the probe runs **ESPHome**, you can swap boards or add extra features to the same node without changing the dashboard:
+Because the probe runs **ESPHome**, one ESP32-C3 can grow into a full stove telemetry and local-safety node without touching the dashboard or HA package. Uses [`esphome/wood-stove-esp32c3-expanded.yaml`](esphome/wood-stove-esp32c3-expanded.yaml):
 
-- **Upgrade to `MAX31855` or `MAX31856`:** Finer resolution, thermocouple fault detection (open or shorted probe), and higher temperature ceilings when paired with a high-temp/Inconel K-type probe. Since SPI devices share `SCK`/`MISO` and only need separate `CS` pins, one ESP can read multiple probes at once (flue gas, stove-top surface, and catalytic combustor temp).
-- **Use an ESP32 / ESP32-C3 / ESP32-S3:** Extra GPIOs, USB-C, and it can double as a **Home Assistant Bluetooth Proxy** for nearby BLE room temp/humidity sensors (great if you enable the optional "Where the heat went" card). Uncomment the `bluetooth_proxy` block in [`esphome/wood-stove-esp32c3.yaml`](esphome/wood-stove-esp32c3.yaml).
-- **Offline-safe local over-fire alerts:** Wire a piezo buzzer, RGB status LED, or small OLED/e-ink screen to the ESP and trigger it with ESPHome `on_value_range` rules so over-fire warnings still go off right next to the stove even if Wi-Fi or Home Assistant is down.
+![Expanded ESP32-C3 wiring schematic with dual probes, OLED, and offline over-fire alarm](docs/wiring-esp32-expanded.svg)
+
+What you can add on the same board:
+
+- **Upgrade to `MAX31855` or `MAX31856`:** Finer resolution, thermocouple fault detection (open or shorted probe), and higher temperature ceilings when paired with a high-temp/Inconel K-type probe. Since SPI devices share `SCK` (`GPIO4`) and `MISO` (`GPIO5`) and only need separate `CS` pins, one ESP can read multiple probes at once (flue gas on `GPIO7`, stove-top surface or catalytic combustor on `GPIO10`).
+- **Use an ESP32 / ESP32-C3 / ESP32-S3:** Extra GPIOs, USB-C, and it can double as a **Home Assistant Bluetooth Proxy** for nearby BLE room temp/humidity sensors (great if you enable the optional "Where the heat went" card).
+- **Offline-safe local over-fire alerts:** Wire a 3.3V piezo buzzer (`GPIO1`) and red status LED (`GPIO0` with a 220 ohm resistor) and trigger them with ESPHome `on_value_range` rules so over-fire warnings still go off right next to the stove even if Wi-Fi or Home Assistant is down.
+- **Local display and ambient sensor:** Add a 0.96" SSD1306 OLED (and optionally an SHT41 or BME280 away from stove heat) on the shared I2C bus (`SDA` `GPIO6`, `SCL` `GPIO3`).
 - **Automatic blower or fan control:** Use the flue temperature sensor in a simple HA automation to switch a stove blower smart plug or ceiling fan on once the flue crosses ~350°F, and shut it off when the coals die down.
 - **Non-ESPHome probes:** The dashboard and HA package only need a numeric temperature `sensor.*` entity (plus optional Wi-Fi and uptime sensors), so MQTT probes, Zigbee bridges, or commercial Wi-Fi thermocouple monitors work too.
+
+*(High-res PNG versions of all three wiring schematics are also saved in [`docs/`](docs/) for easy sharing.)*
 
 ---
 
@@ -88,7 +95,7 @@ If you have never used Home Assistant before, here is the full path from nothing
 Home Assistant is free, open-source software that runs locally on a small always-on box in your house with no cloud subscription:
 
 - **Plug and play:** [Home Assistant Green](https://www.home-assistant.io/green/) (~$99, plug into power and your router, done).
-- **DIY:** A Raspberry Pi 4/5 (with an SSD or high-endurance microSD) or any spare mini PC (used Dell Wyse, Lenovo Tiny, N100, etc.). Follow the official [Home Assistant installation guide](https://www.home-assistant.io/installation/) to flash **Home Assistant OS**.
+- **Use a computer you already have:** You can run Home Assistant on an always-on desktop you use daily (in a VM or Docker), a Raspberry Pi 4/5, or any spare or cheap PC. Putting it on a dedicated Linux box you tuck away and manage remotely over Tailscale is even better since it stays up 24/7 on its own. Follow the official [Home Assistant installation guide](https://www.home-assistant.io/installation/) for your hardware.
 
 Once it boots, open `http://homeassistant.local:8123` in a browser, create your local account, and confirm your **Unit system** (`US Customary` for °F, or `Metric` for °C; see [Customizing](#customizing-thresholds-units-rooms-or-entity-ids) for metric bands).
 
@@ -201,9 +208,10 @@ npm run check
 config.json                      # Single source of truth for entities, bands, hot-burn targets, optional rooms
 dashboard/wood-stove-view.yaml   # Generated Home Assistant Sections view
 packages/wood_stove.yaml         # Generated HA package (helpers, statistics, automations)
-esphome/wood-stove.yaml          # Wemos D1 mini (ESP8266) + MAX6675 ESPHome probe config
-esphome/wood-stove-esp32c3.yaml  # ESP32-C3 + MAX6675 ESPHome probe config
-docs/                            # Desktop/phone screenshots and SVG wiring schematics
+esphome/wood-stove.yaml                 # Wemos D1 mini (ESP8266) + MAX6675 ESPHome probe config
+esphome/wood-stove-esp32c3.yaml         # ESP32-C3 + MAX6675 ESPHome probe config
+esphome/wood-stove-esp32c3-expanded.yaml # Expanded ESP32-C3 (dual MAX31855, local alarm, BLE proxy)
+docs/                                   # Desktop/phone screenshots and wiring schematics (SVG + PNG)
 src/                             # Zero-dependency Node generator and verification scripts
 ```
 

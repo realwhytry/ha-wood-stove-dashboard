@@ -1,111 +1,185 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 350" width="880" height="350" role="img" aria-label="Wemos D1 mini (ESP8266) to MAX6675 and K-Type thermocouple wiring schematic">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1060 524" width="1060" height="524" role="img" aria-label="Wemos D1 mini (ESP8266) pinout and MAX6675 thermocouple wiring schematic">
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="#0d1220"/>
+      <stop offset="0%" stop-color="#0b0f1a"/>
       <stop offset="100%" stop-color="#13111c"/>
     </linearGradient>
+    <linearGradient id="pcb" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#13263d"/>
+      <stop offset="100%" stop-color="#0f1d30"/>
+    </linearGradient>
+    <linearGradient id="shield" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#1e293b"/>
+    </linearGradient>
     <style>
-      .title { font: 600 15px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f1f5f9; }
-      .sub { font: 400 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
-      .box-title { font: 600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f8fafc; }
-      .box-sub { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
-      .pin { font: 600 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #e2e8f0; }
-      .pin-dim { font: 400 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #94a3b8; }
+      .title { font: 600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f8fafc; }
+      .sub { font: 400 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .mod-title { font: 600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f8fafc; }
+      .mod-sub { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .pin { font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #e2e8f0; }
+      .pin-off { font: 500 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #64748b; }
       .wire-lbl { font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-      .note { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .chip-lbl { font: 600 11px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #cbd5e1; }
+      .note { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .badge { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #fbbf24; }
     </style>
   </defs>
 
-  <rect width="880" height="350" rx="16" fill="url(#bg)" stroke="#263044" stroke-width="1.5"/>
+  <rect width="1060" height="524" rx="18" fill="url(#bg)" stroke="#243047" stroke-width="1.5"/>
 
-  <text x="28" y="32" class="title">ESP8266 (Wemos D1 mini) → MAX6675 → K-Type Flue Probe</text>
-  <text x="28" y="49" class="sub">Reference build · esphome/wood-stove.yaml · 3.3V logic</text>
+  <!-- Header -->
+  <text x="32" y="38" class="title">Option A: Wemos D1 mini (ESP8266) + MAX6675 Flue Probe</text>
+  <text x="32" y="57" class="sub">Reference build (~$15-25) | Config: esphome/wood-stove.yaml | Physical top-down pinout</text>
 
-  <!-- Left: Wemos D1 mini -->
-  <rect x="28" y="68" width="228" height="224" rx="12" fill="#161d2d" stroke="#334155" stroke-width="1.5"/>
-  <text x="44" y="92" class="box-title">Wemos D1 mini</text>
-  <text x="44" y="108" class="box-sub">ESP8266 · USB 5V power</text>
-  <line x1="44" y1="118" x2="240" y2="118" stroke="#263044"/>
+  <!-- ==================== WEMOS D1 MINI PCB ==================== -->
+  <!-- Wider PCB body (x=88..304, center=196) so pins have clean room around ESP-12F shield -->
+  <rect x="88" y="84" width="216" height="356" rx="16" fill="url(#pcb)" stroke="#2e4a6b" stroke-width="1.8"/>
+  <!-- PCB Wi-Fi antenna trace at top -->
+  <rect x="142" y="96" width="108" height="30" rx="5" fill="#0d1726" stroke="#3b5b80" stroke-width="1"/>
+  <path d="M152 119 V105 H163 V117 H174 V105 H185 V117 H196 V105 H207 V117 H218 V105 H229 V117 H239" fill="none" stroke="#d97706" stroke-width="1.8" opacity="0.78"/>
+  <!-- ESP-12F RF Shield (x=152..240, clean gap from both pin columns) -->
+  <rect x="152" y="142" width="88" height="118" rx="8" fill="url(#shield)" stroke="#475569" stroke-width="1.2"/>
+  <text x="196" y="194" text-anchor="middle" class="chip-lbl">ESP-12F</text>
+  <text x="196" y="211" text-anchor="middle" class="mod-sub">ESP8266</text>
+  <text x="196" y="227" text-anchor="middle" class="mod-sub">D1 mini</text>
+  <!-- USB connector at bottom -->
+  <rect x="161" y="420" width="70" height="24" rx="4" fill="#475569" stroke="#64748b" stroke-width="1.2"/>
+  <text x="196" y="436" text-anchor="middle" class="chip-lbl">5V USB</text>
 
-  <!-- D1 mini pins -->
-  <text x="234" y="143" text-anchor="end" class="pin">GND</text>
-  <circle cx="256" cy="139" r="5" fill="#94a3b8" stroke="#0d1220" stroke-width="1.5"/>
+  <!-- Left header pins: RST, A0, D0, D5, D6, D7, D8, 3V3 -->
+  <circle cx="104" cy="158" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="116" y="162" class="pin-off">RST</text>
 
-  <text x="234" y="177" text-anchor="end" class="pin">3V3</text>
-  <circle cx="256" cy="173" r="5" fill="#ef4444" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="104" cy="190" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="116" y="194" class="pin-off">A0</text>
 
-  <text x="234" y="211" text-anchor="end" class="pin">D5 <tspan class="pin-dim">(GPIO14)</tspan></text>
-  <circle cx="256" cy="207" r="5" fill="#f59e0b" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="104" cy="222" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="116" y="226" class="pin-off">D0</text>
 
-  <text x="234" y="245" text-anchor="end" class="pin">D8 <tspan class="pin-dim">(GPIO15)</tspan></text>
-  <circle cx="256" cy="241" r="5" fill="#34d399" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="104" cy="254" r="6" fill="#f59e0b" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="116" y="258" class="pin" fill="#fbbf24">D5</text>
 
-  <text x="234" y="279" text-anchor="end" class="pin">D6 <tspan class="pin-dim">(GPIO12)</tspan></text>
-  <circle cx="256" cy="275" r="5" fill="#38bdf8" stroke="#0d1220" stroke-width="1.5"/>
+  <circle cx="104" cy="286" r="6" fill="#38bdf8" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="116" y="290" class="pin" fill="#7dd3fc">D6</text>
 
-  <!-- Wires: MCU to MAX6675 -->
-  <line x1="261" y1="139" x2="387" y2="139" stroke="#94a3b8" stroke-width="2.5"/>
-  <text x="324" y="133" text-anchor="middle" class="wire-lbl" fill="#94a3b8">GND</text>
+  <circle cx="104" cy="318" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="116" y="322" class="pin-off">D7</text>
 
-  <line x1="261" y1="173" x2="387" y2="173" stroke="#ef4444" stroke-width="2.5"/>
-  <text x="324" y="167" text-anchor="middle" class="wire-lbl" fill="#f87171">3.3V</text>
+  <circle cx="104" cy="350" r="6" fill="#34d399" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="116" y="354" class="pin" fill="#6ee7b7">D8</text>
 
-  <line x1="261" y1="207" x2="387" y2="207" stroke="#f59e0b" stroke-width="2.5"/>
-  <text x="324" y="201" text-anchor="middle" class="wire-lbl" fill="#fbbf24">SPI CLK</text>
+  <circle cx="104" cy="382" r="6" fill="#ef4444" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="116" y="386" class="pin" fill="#f87171">3V3</text>
 
-  <line x1="261" y1="241" x2="387" y2="241" stroke="#34d399" stroke-width="2.5"/>
-  <text x="324" y="235" text-anchor="middle" class="wire-lbl" fill="#34d399">SPI CS</text>
+  <!-- Right header pins: TX, RX, D1, D2, D3, D4, G, 5V -->
+  <circle cx="288" cy="158" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="276" y="162" text-anchor="end" class="pin-off">TX</text>
 
-  <line x1="261" y1="275" x2="387" y2="275" stroke="#38bdf8" stroke-width="2.5"/>
-  <text x="324" y="269" text-anchor="middle" class="wire-lbl" fill="#38bdf8">SPI MISO</text>
+  <circle cx="288" cy="190" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="276" y="194" text-anchor="end" class="pin-off">RX</text>
 
-  <!-- Middle: MAX6675 Breakout -->
-  <rect x="392" y="68" width="194" height="224" rx="12" fill="#161d2d" stroke="#334155" stroke-width="1.5"/>
-  <text x="408" y="92" class="box-title">MAX6675</text>
-  <text x="408" y="108" class="box-sub">SPI thermocouple amp</text>
-  <line x1="408" y1="118" x2="570" y2="118" stroke="#263044"/>
+  <circle cx="288" cy="222" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="276" y="226" text-anchor="end" class="pin-off">D1</text>
 
-  <!-- MAX6675 left pins (matches physical silkscreen: GND, VCC, SCK, CS, SO) -->
-  <circle cx="392" cy="139" r="5" fill="#94a3b8" stroke="#0d1220" stroke-width="1.5"/>
-  <text x="406" y="143" class="pin">GND</text>
+  <circle cx="288" cy="254" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="276" y="258" text-anchor="end" class="pin-off">D2</text>
 
-  <circle cx="392" cy="173" r="5" fill="#ef4444" stroke="#0d1220" stroke-width="1.5"/>
-  <text x="406" y="177" class="pin">VCC</text>
+  <circle cx="288" cy="286" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="276" y="290" text-anchor="end" class="pin-off">D3</text>
 
-  <circle cx="392" cy="207" r="5" fill="#f59e0b" stroke="#0d1220" stroke-width="1.5"/>
-  <text x="406" y="211" class="pin">SCK</text>
+  <circle cx="288" cy="318" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="276" y="322" text-anchor="end" class="pin-off">D4</text>
 
-  <circle cx="392" cy="241" r="5" fill="#34d399" stroke="#0d1220" stroke-width="1.5"/>
-  <text x="406" y="245" class="pin">CS</text>
+  <circle cx="288" cy="350" r="6" fill="#94a3b8" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="276" y="354" text-anchor="end" class="pin" fill="#cbd5e1">G (GND)</text>
 
-  <circle cx="392" cy="275" r="5" fill="#38bdf8" stroke="#0d1220" stroke-width="1.5"/>
-  <text x="406" y="279" class="pin">SO</text>
+  <circle cx="288" cy="382" r="5" fill="#1e293b" stroke="#475569" stroke-width="1.5"/>
+  <text x="276" y="386" text-anchor="end" class="pin-off">5V</text>
 
-  <!-- MAX6675 screw terminals -->
-  <rect x="540" y="152" width="46" height="86" rx="6" fill="#1f2937" stroke="#475569" stroke-width="1.2"/>
-  <text x="560" y="179" text-anchor="middle" class="pin" fill="#fbbf24">+</text>
-  <text x="560" y="221" text-anchor="middle" class="pin" fill="#f87171">-</text>
-  <circle cx="586" cy="175" r="5" fill="#fbbf24" stroke="#0d1220" stroke-width="1.5"/>
-  <circle cx="586" cy="217" r="5" fill="#f87171" stroke="#0d1220" stroke-width="1.5"/>
+  <!-- ==================== ROUTED WIRES (ALIGNED LABEL COLUMN AT X=442) ==================== -->
+  <!-- G (GND) -> MAX6675 GND -->
+  <path d="M294 350 H332 V186 H502" fill="none" stroke="#94a3b8" stroke-width="2.6" stroke-linejoin="round"/>
+  <rect x="398" y="176" width="88" height="19" rx="4" fill="#0b0f1a"/>
+  <text x="442" y="189" text-anchor="middle" class="wire-lbl" fill="#cbd5e1">GND -> GND</text>
 
-  <!-- Thermocouple wires -->
-  <line x1="591" y1="175" x2="664" y2="175" stroke="#fbbf24" stroke-width="2.5"/>
-  <text x="628" y="168" text-anchor="middle" class="wire-lbl" fill="#fbbf24">K (+)</text>
+  <!-- 3V3 -> MAX6675 VCC -->
+  <path d="M98 382 H68 V460 H346 V224 H502" fill="none" stroke="#ef4444" stroke-width="2.6" stroke-linejoin="round"/>
+  <rect x="398" y="214" width="88" height="19" rx="4" fill="#0b0f1a"/>
+  <text x="442" y="227" text-anchor="middle" class="wire-lbl" fill="#f87171">3V3 -> VCC</text>
 
-  <line x1="591" y1="217" x2="664" y2="217" stroke="#f87171" stroke-width="2.5"/>
-  <text x="628" y="210" text-anchor="middle" class="wire-lbl" fill="#f87171">K (-)</text>
+  <!-- D5 -> MAX6675 SCK -->
+  <path d="M98 254 H32 V492 H360 V262 H502" fill="none" stroke="#f59e0b" stroke-width="2.6" stroke-linejoin="round"/>
+  <rect x="398" y="252" width="88" height="19" rx="4" fill="#0b0f1a"/>
+  <text x="442" y="265" text-anchor="middle" class="wire-lbl" fill="#fbbf24">D5 -> SCK</text>
 
-  <!-- Right: K-Type Probe -->
-  <rect x="668" y="106" width="184" height="162" rx="12" fill="#161d2d" stroke="#ff9a3c" stroke-opacity="0.55" stroke-width="1.5"/>
-  <text x="684" y="132" class="box-title">K-Type Probe</text>
-  <text x="684" y="148" class="box-sub">100 mm internal flue</text>
-  <line x1="684" y1="158" x2="836" y2="158" stroke="#263044"/>
-  <circle cx="668" cy="175" r="5" fill="#fbbf24" stroke="#0d1220" stroke-width="1.5"/>
-  <text x="684" y="179" class="pin-dim">+ (chromel)</text>
-  <circle cx="668" cy="217" r="5" fill="#f87171" stroke="#0d1220" stroke-width="1.5"/>
-  <text x="684" y="221" class="pin-dim">- (alumel)</text>
-  <text x="684" y="252" class="box-sub">0-600°C (32-1112°F)</text>
+  <!-- D8 -> MAX6675 CS -->
+  <path d="M98 350 H56 V471 H374 V300 H502" fill="none" stroke="#34d399" stroke-width="2.6" stroke-linejoin="round"/>
+  <rect x="402" y="290" width="80" height="19" rx="4" fill="#0b0f1a"/>
+  <text x="442" y="303" text-anchor="middle" class="wire-lbl" fill="#6ee7b7">D8 -> CS</text>
 
-  <!-- Footer note -->
-  <text x="28" y="324" class="note">Tip: Thermocouple wire colors vary by ANSI vs IEC standard. If temperature drops when heated, swap the + and - leads at the screw terminal.</text>
+  <!-- D6 -> MAX6675 SO -->
+  <path d="M98 286 H44 V482 H388 V338 H502" fill="none" stroke="#38bdf8" stroke-width="2.6" stroke-linejoin="round"/>
+  <rect x="402" y="328" width="80" height="19" rx="4" fill="#0b0f1a"/>
+  <text x="442" y="341" text-anchor="middle" class="wire-lbl" fill="#7dd3fc">D6 -> SO</text>
+
+  <!-- ==================== MAX6675 BREAKOUT ==================== -->
+  <rect x="508" y="122" width="212" height="260" rx="14" fill="#161f32" stroke="#334155" stroke-width="1.8"/>
+  <text x="526" y="148" class="mod-title">MAX6675 Breakout</text>
+  <text x="526" y="164" class="mod-sub">SPI K-type amplifier (3.3V)</text>
+  <line x1="526" y1="173" x2="702" y2="173" stroke="#26344a"/>
+
+  <circle cx="508" cy="186" r="6" fill="#94a3b8" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="522" y="190" class="pin">GND</text>
+
+  <circle cx="508" cy="224" r="6" fill="#ef4444" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="522" y="228" class="pin">VCC</text>
+
+  <circle cx="508" cy="262" r="6" fill="#f59e0b" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="522" y="266" class="pin">SCK</text>
+
+  <circle cx="508" cy="300" r="6" fill="#34d399" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="522" y="304" class="pin">CS</text>
+
+  <circle cx="508" cy="338" r="6" fill="#38bdf8" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="522" y="342" class="pin">SO</text>
+
+  <rect x="580" y="218" width="52" height="68" rx="5" fill="#0f172a" stroke="#475569" stroke-width="1.2"/>
+  <text x="606" y="250" text-anchor="middle" class="chip-lbl">MAX</text>
+  <text x="606" y="265" text-anchor="middle" class="chip-lbl">6675</text>
+
+  <rect x="664" y="200" width="56" height="104" rx="7" fill="#1e293b" stroke="#64748b" stroke-width="1.4"/>
+  <text x="688" y="232" text-anchor="middle" class="pin" fill="#fbbf24">+</text>
+  <text x="688" y="280" text-anchor="middle" class="pin" fill="#f87171">-</text>
+  <circle cx="720" cy="228" r="6" fill="#fbbf24" stroke="#0b0f1a" stroke-width="1.5"/>
+  <circle cx="720" cy="276" r="6" fill="#f87171" stroke="#0b0f1a" stroke-width="1.5"/>
+
+  <text x="526" y="368" class="mod-sub">12-bit, 0.25°C step, 15s poll</text>
+
+  <!-- ==================== THERMOCOUPLE LEADS ==================== -->
+  <line x1="726" y1="228" x2="804" y2="228" stroke="#fbbf24" stroke-width="2.8"/>
+  <text x="765" y="220" text-anchor="middle" class="wire-lbl" fill="#fbbf24">K (+)</text>
+
+  <line x1="726" y1="276" x2="804" y2="276" stroke="#f87171" stroke-width="2.8"/>
+  <text x="765" y="268" text-anchor="middle" class="wire-lbl" fill="#f87171">K (-)</text>
+
+  <!-- ==================== K-TYPE PROBE ==================== -->
+  <rect x="810" y="148" width="218" height="208" rx="14" fill="#161f32" stroke="#ff9a3c" stroke-opacity="0.6" stroke-width="1.8"/>
+  <text x="828" y="176" class="mod-title">K-Type Flue Probe</text>
+  <text x="828" y="192" class="mod-sub">100 mm stainless internal probe</text>
+  <line x1="828" y1="202" x2="1010" y2="202" stroke="#26344a"/>
+
+  <circle cx="810" cy="228" r="6" fill="#fbbf24" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="828" y="232" class="pin">+ Chromel lead</text>
+
+  <circle cx="810" cy="276" r="6" fill="#f87171" stroke="#0b0f1a" stroke-width="1.5"/>
+  <text x="828" y="280" class="pin">- Alumel lead</text>
+
+  <text x="828" y="314" class="badge">Rated: 0-600°C (32-1112°F)</text>
+  <text x="828" y="334" class="mod-sub">Mount 18-24 in above collar</text>
+
+  <!-- Footer callout (generous width and right padding) -->
+  <rect x="448" y="410" width="580" height="72" rx="10" fill="#111827" stroke="#243047" stroke-width="1.2"/>
+  <text x="466" y="435" class="note">Keep the D1 mini and MAX6675 away from radiant heat using the probe's 1-2 m braided lead.</text>
+  <text x="466" y="457" class="note">Wire colors vary by ANSI vs IEC standard. If temp drops when heated, swap the + and - leads.</text>
 </svg>

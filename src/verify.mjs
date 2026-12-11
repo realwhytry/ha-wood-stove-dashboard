@@ -14,6 +14,7 @@ const viewPath = path.join(ROOT, 'dashboard/wood-stove-view.yaml');
 const pkgPath = path.join(ROOT, 'packages/wood_stove.yaml');
 const esphomePath = path.join(ROOT, 'esphome/wood-stove.yaml');
 const esphomeC3Path = path.join(ROOT, 'esphome/wood-stove-esp32c3.yaml');
+const esphomeExpPath = path.join(ROOT, 'esphome/wood-stove-esp32c3-expanded.yaml');
 
 const stripHeader = (text) => text.replace(/^(?:#.*\n)+\n?/, '');
 
@@ -45,6 +46,8 @@ parsed_esp = yaml.load(open(sys.argv[5], encoding='utf-8'), Loader=SecretLoader)
 assert parsed_esp['esphome']['name'] == 'wood-stove', 'ESPHome config mismatch'
 parsed_esp_c3 = yaml.load(open(sys.argv[6], encoding='utf-8'), Loader=SecretLoader)
 assert parsed_esp_c3['esphome']['name'] == 'wood-stove', 'ESPHome ESP32-C3 config mismatch'
+parsed_esp_exp = yaml.load(open(sys.argv[7], encoding='utf-8'), Loader=SecretLoader)
+assert parsed_esp_exp['esphome']['name'] == 'wood-stove', 'ESPHome expanded config mismatch'
 print('YAML round-trip checks passed')
 `;
 
@@ -57,4 +60,5 @@ execFileSync('python3', [
   pkgPath,
   esphomePath,
   esphomeC3Path,
+  esphomeExpPath,
 ], { stdio: 'inherit' });

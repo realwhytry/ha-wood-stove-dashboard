@@ -1,0 +1,97 @@
+# Wood Stove Expanded Node (ESP32-C3, ESPHome)
+#
+# Matches docs/wiring-esp32-expanded.svg:
+#   - Shared SPI bus: SCK=GPIO4, MISO=GPIO5
+#   - Probe 1 (Flue): MAX31855 on CS=GPIO7 (swap platform to max6675 if using MAX6675)
+#   - Probe 2 (Stove top / catalyst): MAX31855 on CS=GPIO10
+#   - Offline over-fire alarm: 3.3V piezo buzzer on GPIO1, red LED (+220 ohm resistor) on GPIO0
+#   - Bluetooth Proxy enabled for nearby BLE room temp/humidity sensors
+#   - Optional I2C bus (SDA=GPIO6, SCL=GPIO3) ready for an SSD1306 OLED or SHT41/BME280
+
+esphome:
+  name: wood-stove
+  friendly_name: Wood Stove
+
+esp32:
+  board: esp32-c3-devkitm-1
+  framework:
+    type: esp-idf
+
+logger:
+
+api:
+  encryption:
+    key: !secret api_encryption_key
+
+ota:
+  - platform: esphome
+    password: !secret ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+
+  ap:
+    ssid: "Wood-Stove-Fallback"
+    password: !secret fallback_ap_password
+
+captive_portal:
+
+# Relays nearby BLE room temperature/humidity sensors (Govee, Xiaomi, SwitchBot, etc.) to HA.
+esp32_ble_tracker:
+  scan_parameters:
+    active: true
+
+bluetooth_proxy:
+  active: true
+
+spi:
+  clk_pin: GPIO4
+  miso_pin: GPIO5
+
+# Uncomment if you connect an SSD1306 OLED or SHT41/BME280 on GPIO6 (SDA) / GPIO3 (SCL).
+# i2c:
+#   sda: GPIO6
+#   scl: GPIO3
+#   scan: true
+
+output:
+  - platform: gpio
+    id: overfire_buzzer
+    pin: GPIO1
+
+  - platform: gpio
+    id: overfire_led
+    pin: GPIO0
+
+sensor:
+  # Probe 1: Internal flue thermocouple (MAX31855).
+  # Note: ESPHome evaluates on_value_range in degrees C (482 C is ~900 F).
+  - platform: max31855
+    name: "Flue Temperature"
+    id: flue_temp
+    cs_pin: GPIO7
+    update_interval: 15s
+    on_value_range:
+      - above: 482.0
+        then:
+          - output.turn_on: overfire_led
+          - output.turn_on: overfire_buzzer
+      - below: 470.0
+        then:
+          - output.turn_off: overfire_buzzer
+          - output.turn_off: overfire_led
+
+  # Probe 2: Optional stove-top surface or catalytic combustor probe on the same SPI bus.
+  - platform: max31855
+    name: "Stove Top Temperature"
+    id: stove_top_temp
+    cs_pin: GPIO10
+    update_interval: 15s
+
+  - platform: wifi_signal
+    name: "WiFi Signal"
+    update_interval: 60s
+
+  - platform: uptime
+    name: "Uptime"

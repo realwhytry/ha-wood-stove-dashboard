@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 640" width="1120" height="640" role="img" aria-label="Expanded ESP32-C3 wood stove node architecture with dual probes, OLED display, offline over-fire alarm, and Bluetooth proxy">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0b0f1a"/>
+      <stop offset="100%" stop-color="#13111c"/>
+    </linearGradient>
+    <style>
+      .title { font: 600 18px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f8fafc; }
+      .sub { font: 400 12.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .mod-title { font: 600 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #f8fafc; }
+      .mod-sub { font: 400 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .sec { font: 700 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: 0.08em; fill: #94a3b8; }
+      .pin { font: 600 11.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; fill: #e2e8f0; }
+      .wire-lbl { font: 600 10.5px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+      .note { font: 400 11.5px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #94a3b8; }
+      .pill { font: 600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; fill: #e0f2fe; }
+    </style>
+  </defs>
+
+  <rect width="1120" height="640" rx="18" fill="url(#bg)" stroke="#243047" stroke-width="1.5"/>
+
+  <!-- Header -->
+  <text x="32" y="38" class="title">Expanded ESP32-C3 Build: Dual Probes + Local Alarm + OLED + BLE Proxy</text>
+  <text x="32" y="57" class="sub">Everything one ESP32-C3 can run locally via ESPHome | Config: esphome/wood-stove-esp32c3-expanded.yaml</text>
+
+  <!-- ==================== LEFT: ESP32-C3 HUB ==================== -->
+  <rect x="32" y="90" width="256" height="456" rx="16" fill="#161f32" stroke="#3b4c6b" stroke-width="1.8"/>
+  <text x="52" y="118" class="mod-title">ESP32-C3 Node</text>
+  <text x="52" y="135" class="mod-sub">SuperMini / DevKitM-1 (3.3V)</text>
+  <line x1="52" y1="146" x2="268" y2="146" stroke="#26344a"/>
+
+  <!-- Section: Power -->
+  <text x="52" y="166" class="sec">SHARED POWER</text>
+  <text x="270" y="189" text-anchor="end" class="pin" fill="#f87171">3V3 / GND</text>
+  <circle cx="288" cy="185" r="5.5" fill="#ef4444" stroke="#0b0f1a" stroke-width="1.5"/>
+
+  <!-- Section: SPI Bus -->
+  <text x="52" y="220" class="sec">SHARED SPI BUS</text>
+  <text x="270" y="244" text-anchor="end" class="pin" fill="#fbbf24">GPIO4 (SCK)</text>
+  <circle cx="288" cy="240" r="5.5" fill="#f59e0b" stroke="#0b0f1a" stroke-width="1.5"/>
+
+  <text x="270" y="272" text-anchor="end" class="pin" fill="#7dd3fc">GPIO5 (MISO)</text>
+  <circle cx="288" cy="268" r="5.5" fill="#38bdf8" stroke="#0b0f1a" stroke-width="1.5"/>
+
+  <text x="270" y="300" text-anchor="end" class="pin" fill="#6ee7b7">GPIO7 (CS1 Flue)</text>
+  <circle cx="288" cy="296" r="5.5" fill="#34d399" stroke="#0b0f1a" stroke-width="1.5"/>
+
+  <text x="270" y="328" text-anchor="end" class="pin" fill="#a78bfa">GPIO10 (CS2 Top/Cat)</text>
+  <circle cx="288" cy="324" r="5.5" fill="#a78bfa" stroke="#0b0f1a" stroke-width="1.5"/>
+
+  <!-- Section: I2C Bus -->
+  <text x="52" y="362" class="sec">SHARED I2C BUS</text>
+  <text x="270" y="386" text-anchor="end" class="pin" fill="#f472b6">GPIO6 (SDA)</text>
+  <circle cx="288" cy="382" r="5.5" fill="#f472b6" stroke="#0b0f1a" stroke-width="1.5"/>
+
+  <text x="270" y="414" text-anchor="end" class="pin" fill="#fb7185">GPIO3 (SCL)</text>
+  <circle cx="288" cy="410" r="5.5" fill="#fb7185" stroke="#0b0f1a" stroke-width="1.5"/>
+
+  <!-- Section: Local Alerts -->
+  <text x="52" y="448" class="sec">LOCAL OFFLINE ALERTS</text>
+  <text x="270" y="472" text-anchor="end" class="pin" fill="#fdba74">GPIO1 (Buzzer)</text>
+  <circle cx="288" cy="468" r="5.5" fill="#fb923c" stroke="#0b0f1a" stroke-width="1.5"/>
+
+  <text x="270" y="500" text-anchor="end" class="pin" fill="#fca5a5">GPIO0 (Red LED)</text>
+  <circle cx="288" cy="496" r="5.5" fill="#f87171" stroke="#0b0f1a" stroke-width="1.5"/>
+
+  <!-- Wireless badge inside ESP box -->
+  <rect x="48" y="514" width="224" height="22" rx="6" fill="#0c4a6e" stroke="#0284c7" stroke-width="1"/>
+  <text x="160" y="529" text-anchor="middle" class="pill">Wi-Fi API + BLE Room Proxy</text>
+
+  <!-- ==================== BUS TRUNKS ==================== -->
+  <!-- SPI trunk lines (x=330 SCK, x=346 MISO) feeding Probe 1 (y=152) and Probe 2 (y=282) -->
+  <!-- SCK (GPIO4 y=240) splits to Probe 1 (y=136) and Probe 2 (y=266) -->
+  <path d="M294 240 H332 V136 H440" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M332 240 V266 H440" fill="none" stroke="#f59e0b" stroke-width="2.4" stroke-linejoin="round"/>
+  <circle cx="332" cy="240" r="3.5" fill="#f59e0b"/>
+
+  <!-- MISO (GPIO5 y=268) splits to Probe 1 (y=162) and Probe 2 (y=292) -->
+  <path d="M294 268 H350 V162 H440" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round"/>
+  <path d="M350 268 V292 H440" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-linejoin="round"/>
+  <circle cx="350" cy="268" r="3.5" fill="#38bdf8"/>
+
+  <!-- CS1 (GPIO7 y=296) -> Probe 1 (y=188) -->
+  <path d="M294 296 H368 V188 H440" fill="none" stroke="#34d399" stroke-width="2.4" stroke-linejoin="round"/>
+
+  <!-- CS2 (GPIO10 y=324) -> Probe 2 (y=318) -->
+  <path d="M294 324 H386 V318 H440" fill="none" stroke="#a78bfa" stroke-width="2.4" stroke-linejoin="round"/>
+
+  <!-- I2C SDA (GPIO6 y=382) -> OLED (y=396) -->
+  <path d="M294 382 H368 V396 H440" fill="none" stroke="#f472b6" stroke-width="2.4" stroke-linejoin="round"/>
+  <!-- I2C SCL (GPIO3 y=410) -> OLED (y=422) -->
+  <path d="M294 410 H350 V422 H440" fill="none" stroke="#fb7185" stroke-width="2.4" stroke-linejoin="round"/>
+
+  <!-- Buzzer (GPIO1 y=468) -> Local alert box (y=496) -->
+  <path d="M294 468 H368 V496 H440" fill="none" stroke="#fb923c" stroke-width="2.4" stroke-linejoin="round"/>
+  <!-- LED (GPIO0 y=496) -> Local alert box (y=524) -->
+  <path d="M294 496 H350 V524 H440" fill="none" stroke="#f87171" stroke-width="2.4" stroke-linejoin="round"/>
+
+  <!-- Power note label near top -->
+  <path d="M294 185 H314 V104 H446" fill="none" stroke="#ef4444" stroke-width="1.8" stroke-dasharray="5 4"/>
+  <text x="454" y="108" class="wire-lbl" fill="#f87171">All modules share 3V3 + GND</text>
+
+  <!-- ==================== MODULE 1: FLUE PROBE ==================== -->
+  <rect x="446" y="118" width="270" height="96" rx="12" fill="#161f32" stroke="#34d399" stroke-opacity="0.55" stroke-width="1.6"/>
+  <circle cx="446" cy="136" r="4.5" fill="#f59e0b" stroke="#0b0f1a" stroke-width="1.2"/>
+  <circle cx="446" cy="162" r="4.5" fill="#38bdf8" stroke="#0b0f1a" stroke-width="1.2"/>
+  <circle cx="446" cy="188" r="4.5" fill="#34d399" stroke="#0b0f1a" stroke-width="1.2"/>
+  <text x="464" y="142" class="mod-title">1. MAX31855 / MAX6675 (Flue)</text>
+  <text x="464" y="159" class="mod-sub">SCK: GPIO4 | MISO: GPIO5 | CS: GPIO7</text>
+  <text x="464" y="180" class="wire-lbl" fill="#6ee7b7">Primary exhaust probe (18-24 in up)</text>
+  <text x="464" y="198" class="mod-sub">MAX31855 adds open/short fault alerts</text>
+
+  <line x1="716" y1="166" x2="774" y2="166" stroke="#ff9a3c" stroke-width="2.6"/>
+  <rect x="780" y="128" width="308" height="76" rx="12" fill="#121928" stroke="#ff9a3c" stroke-opacity="0.5" stroke-width="1.4"/>
+  <text x="798" y="154" class="mod-title">Internal Flue Thermocouple</text>
+  <text x="798" y="173" class="mod-sub">Feeds hero gauge, 1h/24h/7d charts,</text>
+  <text x="798" y="189" class="mod-sub">and daily creosote hot-burn tracker</text>
+
+  <!-- ==================== MODULE 2: STOVE-TOP / CAT PROBE ==================== -->
+  <rect x="446" y="240" width="270" height="96" rx="12" fill="#161f32" stroke="#a78bfa" stroke-opacity="0.55" stroke-width="1.6"/>
+  <circle cx="446" cy="266" r="4.5" fill="#f59e0b" stroke="#0b0f1a" stroke-width="1.2"/>
+  <circle cx="446" cy="292" r="4.5" fill="#38bdf8" stroke="#0b0f1a" stroke-width="1.2"/>
+  <circle cx="446" cy="318" r="4.5" fill="#a78bfa" stroke="#0b0f1a" stroke-width="1.2"/>
+  <text x="464" y="264" class="mod-title">2. Second MAX31855 (Optional)</text>
+  <text x="464" y="281" class="mod-sub">Shares SCK + MISO | CS: GPIO10</text>
+  <text x="464" y="302" class="wire-lbl" fill="#c4b5fd">Add a 2nd probe on the same SPI bus</text>
+  <text x="464" y="320" class="mod-sub">High-temp Inconel probe for cat stoves</text>
+
+  <line x1="716" y1="288" x2="774" y2="288" stroke="#a78bfa" stroke-width="2.6"/>
+  <rect x="780" y="250" width="308" height="76" rx="12" fill="#121928" stroke="#a78bfa" stroke-opacity="0.45" stroke-width="1.4"/>
+  <text x="798" y="276" class="mod-title">Stove-Top or Catalyst Probe</text>
+  <text x="798" y="295" class="mod-sub">Track firebox surface temp or catalytic</text>
+  <text x="798" y="311" class="mod-sub">combustor active zone (500-1500°F)</text>
+
+  <!-- ==================== MODULE 3: I2C OLED + AMBIENT ==================== -->
+  <rect x="446" y="362" width="270" height="84" rx="12" fill="#161f32" stroke="#f472b6" stroke-opacity="0.5" stroke-width="1.6"/>
+  <circle cx="446" cy="396" r="4.5" fill="#f472b6" stroke="#0b0f1a" stroke-width="1.2"/>
+  <circle cx="446" cy="422" r="4.5" fill="#fb7185" stroke="#0b0f1a" stroke-width="1.2"/>
+  <text x="464" y="386" class="mod-title">3. 0.96" SSD1306 OLED (Optional)</text>
+  <text x="464" y="403" class="mod-sub">I2C bus: SDA GPIO6 | SCL GPIO3</text>
+  <text x="464" y="424" class="wire-lbl" fill="#f9a8d4">Live flue readout right by the stove</text>
+
+  <line x1="716" y1="404" x2="774" y2="404" stroke="#f472b6" stroke-width="2.4" stroke-dasharray="5 4"/>
+  <rect x="780" y="366" width="308" height="76" rx="12" fill="#121928" stroke="#f472b6" stroke-opacity="0.4" stroke-width="1.4"/>
+  <text x="798" y="392" class="mod-title">Optional SHT41 / BME280</text>
+  <text x="798" y="411" class="mod-sub">Daisy-chains on the same I2C pins for</text>
+  <text x="798" y="427" class="mod-sub">room temp/humidity away from heat</text>
+
+  <!-- ==================== MODULE 4: OFFLINE OVER-FIRE ALARM ==================== -->
+  <rect x="446" y="468" width="270" height="84" rx="12" fill="#161f32" stroke="#fb923c" stroke-opacity="0.6" stroke-width="1.6"/>
+  <circle cx="446" cy="496" r="4.5" fill="#fb923c" stroke="#0b0f1a" stroke-width="1.2"/>
+  <circle cx="446" cy="524" r="4.5" fill="#f87171" stroke="#0b0f1a" stroke-width="1.2"/>
+  <text x="464" y="492" class="mod-title">4. Local Over-Fire Alarm (Optional)</text>
+  <text x="464" y="509" class="mod-sub">GPIO1: 3.3V piezo buzzer | GPIO0: LED</text>
+  <text x="464" y="530" class="wire-lbl" fill="#fdba74">Works offline if Wi-Fi or HA is down</text>
+
+  <line x1="716" y1="510" x2="774" y2="510" stroke="#fb923c" stroke-width="2.4"/>
+  <rect x="780" y="472" width="308" height="76" rx="12" fill="#121928" stroke="#fb923c" stroke-opacity="0.45" stroke-width="1.4"/>
+  <text x="798" y="498" class="mod-title">On-Device ESPHome Safety Rule</text>
+  <text x="798" y="517" class="mod-sub">on_value_range &gt; 900°F pulses buzzer</text>
+  <text x="798" y="533" class="mod-sub">and LED (use a 220 ohm LED resistor)</text>
+
+  <!-- Footer -->
+  <rect x="32" y="568" width="1056" height="46" rx="10" fill="#111827" stroke="#243047" stroke-width="1.2"/>
+  <text x="52" y="596" class="note">Start with just Block 1 (5 wires). Add Blocks 2-4 anytime without changing the Home Assistant dashboard or companion package.</text>
+</svg>
