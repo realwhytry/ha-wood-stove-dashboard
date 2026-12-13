@@ -18,8 +18,10 @@ esp32:
     type: esp-idf
 
 logger:
+  level: INFO
 
 api:
+  batch_delay: 0ms
   encryption:
     key: !secret api_encryption_key # optional; remove block if not using API encryption
 
@@ -56,7 +58,37 @@ sensor:
   - platform: max6675
     name: "Flue Temperature"
     cs_pin: GPIO7
-    update_interval: 15s
+    update_interval: 350ms
+    # Check for a disconnected probe BEFORE suppressing small fluctuations.
+    filters:
+      - timeout: 1500ms
+      - lambda: |-
+          static float last = NAN;
+          static uint32_t sent = 0;
+          const uint32_t now = millis();
+          // The converter reports Celsius. Preserve crossings of the dashboard's
+          // Fahrenheit bands in both directions, even for a single 0.25 C step.
+          // During a burn, send two converter steps immediately. Keep the
+          // coarser threshold when cold so idle noise stays off Recorder.
+          const float f = x * 1.8f + 32.0f;
+          const bool active = f >= 100.0f;
+          const float delta = active ? 0.5f : 1.0f;
+          if (std::isfinite(x) && std::isfinite(last) && fabsf(x - last) < delta) {
+            const float prev = last * 1.8f + 32.0f;
+            bool crossed = false;
+            for (float edge : {100, 120, 350, 400, 550, 750, 900, 1050, 1112}) {
+              if ((f < edge) != (prev < edge) || (f > edge) != (prev > edge)) {
+                crossed = true;
+                break;
+              }
+            }
+            // Do not double the heartbeat traffic when temperature is constant.
+            const uint32_t interval = !active ? 15000U : (x == last ? 2000U : 1000U);
+            if (!crossed && now - sent < interval) return {};
+          }
+          last = x;
+          sent = now;
+          return x;
 
   - platform: wifi_signal
     name: "WiFi Signal"

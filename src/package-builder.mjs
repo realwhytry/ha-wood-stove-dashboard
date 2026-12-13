@@ -66,6 +66,7 @@ export const buildPackage = (config) => {
         ],
       },
     ],
+    // Only max_age limits the buffer. A count cap can silently shorten a busy hour.
     sensor: [
       {
         platform: 'statistics',
@@ -74,7 +75,6 @@ export const buildPackage = (config) => {
         entity_id: entities.flue,
         state_characteristic: 'value_max',
         max_age: { hours: 1 },
-        sampling_size: 1000,
         keep_last_sample: true,
         precision: 0,
       },
@@ -85,7 +85,6 @@ export const buildPackage = (config) => {
         entity_id: entities.flue,
         state_characteristic: 'average_linear',
         max_age: { hours: 1 },
-        sampling_size: 1000,
         keep_last_sample: true,
         precision: 0,
       },
@@ -96,7 +95,6 @@ export const buildPackage = (config) => {
         entity_id: entities.flue,
         state_characteristic: 'value_min',
         max_age: { hours: 1 },
-        sampling_size: 1000,
         keep_last_sample: true,
         precision: 0,
       },

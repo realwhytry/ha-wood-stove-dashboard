@@ -42,7 +42,6 @@ sensor:
     state_characteristic: value_max
     max_age:
       hours: 1
-    sampling_size: 1000
     keep_last_sample: true
     precision: 0
   - platform: statistics
@@ -52,7 +51,6 @@ sensor:
     state_characteristic: average_linear
     max_age:
       hours: 1
-    sampling_size: 1000
     keep_last_sample: true
     precision: 0
   - platform: statistics
@@ -62,7 +60,6 @@ sensor:
     state_characteristic: value_min
     max_age:
       hours: 1
-    sampling_size: 1000
     keep_last_sample: true
     precision: 0
   - platform: history_stats

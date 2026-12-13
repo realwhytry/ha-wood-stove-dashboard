@@ -1,0 +1,294 @@
+// All timestamps are epoch milliseconds. A null value is an explicit break in the trace.
+export const MINUTE = 60_000;
+
+export const BUCKET = 5 * MINUTE;
+
+export const MAX_GAP = 90_000;
+
+export function reading(state) {
+  const value = Number(state.state);
+
+  return {
+    time: Date.parse(state.last_changed),
+    value: String(state.state ?? '').trim() && Number.isFinite(value) ? value : null,
+  };
+}
+
+// A push can arrive while Recorder is still returning the initial history.
+export function mergeReadings(history, live, start) {
+  const byTime = new Map();
+
+  for (const source of [history, live]) {
+    for (const point of source) {
+      if (point.time >= start) byTime.set(point.time, point);
+    }
+  }
+
+  return Array.from(byTime.values()).sort((a, b) => a.time - b.time);
+}
+
+export function summarize(points, start, end, [low, high]) {
+  let inRange = 0;
+  let observed = 0;
+  let peak = null;
+  let anchor = null;
+  let lowPoint = Infinity;
+  let highPoint = -Infinity;
+  const last = points.at(-1);
+  const since = end - 2 * MINUTE;
+
+  for (let i = 0; i < points.length; i++) {
+    const point = points[i];
+    const next = points[i + 1]?.time ?? end;
+
+    if (point.value !== null && point.time >= start && (!peak || point.value > peak.value)) peak = point;
+
+    if (point.value === null || next - point.time > MAX_GAP) {
+      anchor = null;
+      continue;
+    }
+
+    // Each state holds until the next change. Include the value in effect
+    // exactly two minutes ago, even when updates are irregular.
+    if (point.time <= since && point.time >= start) anchor = point;
+
+    if (next > since) {
+      lowPoint = Math.min(lowPoint, point.value);
+      highPoint = Math.max(highPoint, point.value);
+    }
+
+    const dt = Math.max(0, Math.min(end, next) - Math.max(start, point.time));
+    observed += dt;
+
+    if (point.value >= low && point.value < high) inRange += dt;
+  }
+
+  const change = anchor && last?.value != null ? last.value - anchor.value : null;
+  const rate = change === null ? null : change / 2;
+  const swing = change === null ? null : highPoint - lowPoint;
+
+  return { peak, inRange, observed, rate, change, swing };
+}
+
+// A return to the starting temperature after a spike is different from
+// two quiet minutes. The display ignores excursions smaller than 1°C.
+export function trendText({ change, swing }, unit) {
+  if (change === null) return 'Waiting for 2 min of data';
+
+  if (Math.round(swing * 100) < (unit === '°C' ? 100 : 180)) return 'Steady over 2 min';
+
+  const amount = Math.round(Math.abs(change));
+
+  if (!amount) return 'No net change in 2 min';
+
+  return (change > 0 ? 'Up ' : 'Down ') + amount + unit + ' in 2 min';
+}
+
+// Never show a number from cached history as the current measurement.
+// The band follows the unrounded reading, even just below a boundary.
+export function currentReading(state, connected, now, config) {
+  const { bands = [], unit } = config;
+  const point = state && reading(state);
+
+  if (!connected) return { problem: 'Connection lost' };
+
+  if (point?.value == null || !Number.isFinite(point.time)) return { problem: config.offline || 'Probe offline' };
+
+  const band = bands.find(b => b.below == null || point.value < b.below);
+  const rounded = Math.round(point.value);
+  const crosses = band && band.below != null && rounded >= band.below;
+  const number = crosses ? '<' + band.below : String(rounded);
+
+  return {
+    number, unit, band, age: Math.max(0, now - point.time),
+    recent: now - point.time <= MAX_GAP,
+  };
+}
+
+// Intraday plots (6 hr, 24 hr) use 5-minute means and append live readings
+// after the last completed bucket so the trace meets "Now". The week uses
+// hourly means plus hourly maxima. Nulls stay intact so gaps remain visible.
+export function aggregateTrace(rows, minutes, end, live = []) {
+  const start = end - minutes * MINUTE;
+  const weekly = minutes > 1440;
+  const gap = weekly ? 60 * MINUTE : BUCKET;
+  const points = [];
+  const maxima = [];
+  let peak = null;
+  let lastRowEnd = null;
+
+  for (const row of rows) {
+    const time = row.start + gap / 2;
+
+    if (!Number.isFinite(time) || time < start || time > end) continue;
+    points.push({ time, value: Number.isFinite(row.mean) ? row.mean : null });
+    const value = Number.isFinite(row.max) ? row.max : null;
+
+    if (value !== null && (!peak || value > peak.value)) peak = { value, time: row.start };
+
+    if (weekly) maxima.push({ time, value });
+    lastRowEnd = Math.max(lastRowEnd ?? 0, row.start + gap);
+  }
+
+  if (!weekly && live.length) {
+    const tailStart = Math.max(start, lastRowEnd ?? start);
+    const buckets = new Map();
+
+    for (const point of live) {
+      if (point.value === null || point.time < tailStart || point.time > end) continue;
+
+      if (!peak || point.value > peak.value) peak = { value: point.value, time: point.time };
+
+      const bucketStart = Math.floor(point.time / BUCKET) * BUCKET;
+      const entry = buckets.get(bucketStart) ?? { sum: 0, count: 0, last: point };
+      entry.sum += point.value;
+      entry.count++;
+      entry.last = point;
+      buckets.set(bucketStart, entry);
+    }
+
+    const sortedStarts = Array.from(buckets.keys()).sort((a, b) => a - b);
+
+    for (let i = 0; i < sortedStarts.length; i++) {
+      const bucketStart = sortedStarts[i];
+      const { sum, count, last } = buckets.get(bucketStart);
+      const mean = sum / count;
+      const mid = bucketStart + BUCKET / 2;
+      const isFinal = i === sortedStarts.length - 1;
+
+      if (!isFinal && bucketStart + BUCKET <= end) {
+        points.push({ time: mid, value: mean });
+        continue;
+      }
+
+      const prev = points.at(-1);
+
+      if (prev && last.time - prev.time > BUCKET && mid < last.time && mid - prev.time <= BUCKET) {
+        points.push({ time: mid, value: mean });
+      }
+
+      points.push({ time: last.time, value: last.value });
+    }
+  }
+
+  return { points, maxima, start, end, gap, peak };
+}
+
+// Only compare observed starts. Never treat the first hot bucket after missing
+// history as ignition. Count short dips as part of the burn until 30 min cold.
+export function burnSessions(rows, threshold) {
+  const sessions = [];
+  let active = [];
+  let cold = [];
+  let previous;
+
+  function finish() {
+    if (active.length >= 2) sessions.push(active);
+    active = [];
+    cold = [];
+  }
+
+  for (const row of rows) {
+    if (row.start !== previous?.end || !Number.isFinite(row.mean)) {
+      finish();
+      previous = Number.isFinite(row.mean) ? row : undefined;
+      continue;
+    }
+
+    if (row.mean > threshold) {
+      if (active.length || previous.mean <= threshold) active.push(...cold, row);
+      cold = [];
+    } else if (active.length) {
+      cold.push(row);
+
+      if (cold.length * BUCKET >= 30 * MINUTE) finish();
+    }
+
+    previous = row;
+  }
+
+  finish();
+
+  return sessions;
+}
+
+export function median(values) {
+  const sorted = values.slice().sort((a, b) => a - b);
+  const middle = sorted.length >> 1;
+
+  if (!sorted.length) return null;
+
+  return (sorted[middle] + sorted[(sorted.length - 1) >> 1]) / 2;
+}
+
+// Compare the same elapsed five-minute interval in earlier burns only. The
+// population can shrink toward the tail, so carry its size at each point.
+export function compareBurn(sessions, index) {
+  const prior = sessions.slice(0, index);
+  const points = sessions[index].map(row => ({ time: row.start + BUCKET / 2, value: row.mean }));
+
+  const typical = points.map(({ time }, i) => {
+    const peers = prior.flatMap(session => session[i] ? [session[i].mean] : []);
+
+    return { time, value: peers.length >= 3 ? median(peers) : null, count: peers.length };
+  });
+
+  return { points, typical, count: typical.at(-1).count };
+}
+
+// Each dot is a five-minute mean. Describe the interval ending at this
+// elapsed time, using only peers that reached this point in their own burn.
+export function burnReading({ points, typical }, index, unit) {
+  const { value, count } = typical[index];
+  const selected = Math.round(points[index].value);
+  const result = { elapsed: (index + 1) * BUCKET, selected: selected + unit, count };
+
+  if (value === null) return { ...result, usual: null, headline: null };
+
+  const usual = Math.round(value);
+  const difference = selected - usual;
+
+  const headline = difference === 0 ? 'About the same as usual'
+    : Math.abs(difference) + unit + (difference > 0 ? ' hotter' : ' cooler') + ' than usual';
+
+  return { ...result, usual: usual + unit, headline };
+}
+
+// Recorder stores state changes. Carry each state up to the next change but
+// never infer a starting temperature from a later reading or cross an outage.
+export function roomResponse(history, start, end) {
+  const initial = history.findLast(p => p.time <= start);
+
+  if (initial?.value == null) return null;
+
+  const hour = 60 * MINUTE;
+  let value = initial.value;
+  let firstDegree = null;
+  let afterHour = null;
+  let through = Math.min(end, start + 2 * hour);
+
+  for (const p of history) {
+    if (p.time <= start) continue;
+
+    if (p.time > through) break;
+
+    if (p.time > start + hour && afterHour === null) afterHour = value;
+
+    if (p.value === null) {
+      through = p.time - 1;
+      break;
+    }
+
+    value = p.value;
+
+    if (value >= initial.value + 1 && firstDegree === null) firstDegree = p.time - start;
+  }
+
+  const delta = t => Math.round((t - initial.value) * 10) / 10;
+
+  return {
+    firstDegree,
+    hour: through >= start + hour ? delta(afterHour ?? value) : null,
+    twoHours: through >= start + 2 * hour ? delta(value) : null,
+  };
+}

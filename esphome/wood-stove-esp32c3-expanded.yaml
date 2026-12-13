@@ -18,8 +18,10 @@ esp32:
     type: esp-idf
 
 logger:
+  level: INFO
 
 api:
+  batch_delay: 0ms
   encryption:
     key: !secret api_encryption_key
 
@@ -66,28 +68,68 @@ output:
 
 sensor:
   # Probe 1: Internal flue thermocouple (MAX31855).
-  # Note: ESPHome evaluates on_value_range in degrees C (482 C is ~900 F).
+  # Evaluate each raw sample, including the first after boot. Keep the
+  # existing state in the hysteresis band or on a missing measurement.
   - platform: max31855
-    name: "Flue Temperature"
+    internal: true
     id: flue_temp
     cs_pin: GPIO7
-    update_interval: 15s
-    on_value_range:
-      - above: 482.0
-        then:
-          - output.turn_on: overfire_led
-          - output.turn_on: overfire_buzzer
-      - below: 470.0
-        then:
-          - output.turn_off: overfire_buzzer
-          - output.turn_off: overfire_led
+    update_interval: 350ms
+    on_value:
+      then:
+        - lambda: |-
+            if (!std::isfinite(x)) return;
+            if (x >= 482.0f) {
+              id(overfire_led).turn_on();
+              id(overfire_buzzer).turn_on();
+            } else if (x <= 470.0f) {
+              id(overfire_buzzer).turn_off();
+              id(overfire_led).turn_off();
+            }
+
+  # Alarm logic sees every conversion. Only the HA copy is rate limited.
+  - platform: copy
+    source_id: flue_temp
+    name: "Flue Temperature"
+    # Check for a disconnected probe BEFORE suppressing small fluctuations.
+    filters:
+      - timeout: 1500ms
+      - lambda: |-
+          static float last = NAN;
+          static uint32_t sent = 0;
+          const uint32_t now = millis();
+          // The converter reports Celsius. Preserve crossings of the dashboard's
+          // Fahrenheit bands in both directions, even for a single 0.25 C step.
+          // During a burn, send two converter steps immediately. Keep the
+          // coarser threshold when cold so idle noise stays off Recorder.
+          const float f = x * 1.8f + 32.0f;
+          const bool active = f >= 100.0f;
+          const float delta = active ? 0.5f : 1.0f;
+          if (std::isfinite(x) && std::isfinite(last) && fabsf(x - last) < delta) {
+            const float prev = last * 1.8f + 32.0f;
+            bool crossed = false;
+            for (float edge : {100, 120, 350, 400, 550, 750, 900, 1050, 1112}) {
+              if ((f < edge) != (prev < edge) || (f > edge) != (prev > edge)) {
+                crossed = true;
+                break;
+              }
+            }
+            // Do not double the heartbeat traffic when temperature is constant.
+            const uint32_t interval = !active ? 15000U : (x == last ? 2000U : 1000U);
+            if (!crossed && now - sent < interval) return {};
+          }
+          last = x;
+          sent = now;
+          return x;
 
   # Probe 2: Optional stove-top surface or catalytic combustor probe on the same SPI bus.
   - platform: max31855
     name: "Stove Top Temperature"
     id: stove_top_temp
     cs_pin: GPIO10
-    update_interval: 15s
+    update_interval: 2s
+    filters:
+      - timeout: 8s
 
   - platform: wifi_signal
     name: "WiFi Signal"

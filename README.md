@@ -7,20 +7,48 @@ A dark-glass Home Assistant dashboard view, companion HA package, and ESPHome th
 
 ## Screenshots
 
-![Wood stove dashboard desktop and phone views](docs/preview.png)
+![The current flue temperature and trend beside room temperatures](docs/monitor.png)
 
-*Desktop (left) and Home Assistant phone app (right). Full resolution: [desktop](docs/desktop.png) | [full phone scroll](docs/phone.png).*
-
-> **Note on "Where the heat went":** The screenshots above include an optional room-temperature and humidity card fed by existing sensors around the house (thermostat remote sensors, smart speakers, Zigbee/BLE sensors, etc.). It is off by default in [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) so the starter config works out of the box with just your flue probe. To turn it on, add your room sensors to `rooms` in [`config.json`](config.json) and run `npm run build`.
+[See the phone layout](docs/monitor-phone.png). Both examples use simulated temperatures. Room sensors are optional. The starter view works with a flue probe alone.
 
 ## What's included
 
-- **Flue temperature hero card:** Live reading, plain-English burn status, linear scale track (sweet spot, hot-burn zone, too-hot zone) with a live marker dot, and last-hour High / Average / Low (time-weighted).
-- **1-hour, 24-hour, and 7-day charts:** ApexCharts with shaded target bands, a too-hot ceiling line, and responsive phone/desktop ordering (on phones, the live 1h and 24h charts sit right under the reading).
-- **Hot-burn tracker and recent burn days:** Tracks daily minutes at or above your hot-burn threshold (default: 35 min at 750°F or above) and lists only actual burn days, skipping cold days and dying overnight embers.
-- **Temperature band ladder:** Shows every burn zone with the active band lit up.
-- **Probe health readout:** Live Wi-Fi signal (dBm) and uptime (`Xd Xh Xm`, handling both numeric duration and timestamp ESPHome modes).
-- **No custom HA theme required:** The dark backdrop and glass styling are applied directly through `card-mod` (respecting `prefers-reduced-transparency`, `prefers-contrast`, and `prefers-reduced-motion`).
+- **Live flue temperature** stays above the chart, alongside the two-minute change and the current temperature band. **1 hr** shows the live trace with inline **Sweet spot** and **Too hot** markers. Tap, drag or use the arrow keys to inspect a reading.
+- **Details** shows the rate, target, peak, time observed, last change and the last hour’s high, time-weighted average and low.
+- **Room temperatures** sit beside the chart or directly below it on a phone. Open **Humidity** for the humidity readings you’ve configured.
+- **6 hr**, **24 hr** and **7 days** load five-minute and hourly statistics on demand on the same vertical scale. **6 hr** and **24 hr** extend up to now with the live probe reading, and the headline keeps updating while you look back.
+- **Hot burn today** tracks time above your configured threshold. Open **Recent burn days** to see recorded days. The example target is 35 minutes at or above 750°F.
+- **Burns** compares one fire with earlier fires at the same time after burn start. [How to read Burns](#how-to-read-burns).
+- **What the numbers mean** highlights the current band. **The probe** shows signal strength and uptime.
+
+## How to read Burns
+
+The **Burns** card loads as you scroll past **Hot burn today**. Choose a **Burn start**, then tap or drag along the orange line. At 30 minutes in, you’re comparing minutes 25–30 of that fire with minutes 25–30 of earlier fires. Changing the selected burn leaves the live chart and its time range alone.
+
+<img src="docs/burns.png" width="360" alt="Simulated example after one hour. This burn averaged 652°F over the last five minutes. The usual temperature was 612°F, a difference of 40°F.">
+
+- **This burn** is the orange line. Each point is the average flue temperature for five minutes.
+- **Usual** is the dashed line. It shows the median of those same five minutes in earlier burns from the past week. The count changes as shorter burns end. The line stops when fewer than three earlier burns have readings.
+- **Details** shows the recorded duration, peak and time to the lower edge of your target range. With room sensors it also shows the time to a one-degree rise and changes after one and two hours. Other heat sources can affect those readings.
+
+The start time is approximate. The chart looks for two hot five-minute intervals after a recorded cooler interval. Dips shorter than 30 minutes stay in the same burn. The comparison uses completed intervals, so the latest point can lag behind the live reading.
+
+---
+
+## How fast is it?
+
+The probe samples every 350 ms. It sends stock threshold crossings, reported faults and recovery on the first sample. It compares each reading with the last one sent.
+
+| Flue temperature | Change sent immediately | Smaller changes |
+| --- | --- | --- |
+| At or above 100°F | 0.5°C (0.9°F) | About once a second |
+| Below 100°F | 1°C (1.8°F) | About every 15 seconds |
+
+During a burn, unchanged readings are sent about every two seconds. Home Assistant can omit duplicates. After the first reading, a 1.5-second timeout flags missing conversions. A sensor stuck on a plausible number can still pass. Probe response, network and client rendering also affect how quickly you see a change.
+
+The live graph uses the existing Home Assistant connection after its initial history request. It leaves breaks for unavailable states and gaps longer than 90 seconds. “Steady” means the entire two-minute span stayed within less than 1°C (1.8°F). A brief spike followed by a return to the starting temperature shows as “No net change.”
+
+Use a recorded numeric temperature entity with `state_class: measurement`. Keep its units consistent with `config.json`. The dashboard reads local Home Assistant data. Files in `/config/www/` are publicly served by Home Assistant, so keep credentials and sensor IDs in your private configuration.
 
 ---
 
@@ -78,8 +106,8 @@ Because the probe runs **ESPHome**, one ESP32-C3 can grow into a full stove tele
 What you can add on the same board:
 
 - **Upgrade to `MAX31855` or `MAX31856`:** Finer resolution, thermocouple fault detection (open or shorted probe), and higher temperature ceilings when paired with a high-temp/Inconel K-type probe. Since SPI devices share `SCK` (`GPIO4`) and `MISO` (`GPIO5`) and only need separate `CS` pins, one ESP can read multiple probes at once (flue gas on `GPIO7`, stove-top surface or catalytic combustor on `GPIO10`).
-- **Use an ESP32 / ESP32-C3 / ESP32-S3:** Extra GPIOs, USB-C, and it can double as a **Home Assistant Bluetooth Proxy** for nearby BLE room temp/humidity sensors (great if you enable the optional "Where the heat went" card).
-- **Offline-safe local over-fire alerts:** Wire a 3.3V piezo buzzer (`GPIO1`) and red status LED (`GPIO0` with a 220 ohm resistor) and trigger them with ESPHome `on_value_range` rules so over-fire warnings still go off right next to the stove even if Wi-Fi or Home Assistant is down.
+- **Use an ESP32 / ESP32-C3 / ESP32-S3:** Extra GPIOs, USB-C, and it can double as a **Home Assistant Bluetooth Proxy** for nearby BLE room temp/humidity sensors (great if you enable the optional room temperatures card).
+- **Local buzzer and LED** use the raw ESP32-C3 flue reading before filtering for Home Assistant. The expanded example switches both on at 482°C or higher and off at 470°C or lower. Between those levels or on a missing reading the outputs keep their previous state. These are example settings. The logic has been replayed in software, and the physical outputs still need testing on your hardware.
 - **Local display and ambient sensor:** Add a 0.96" SSD1306 OLED (and optionally an SHT41 or BME280 away from stove heat) on the shared I2C bus (`SDA` `GPIO6`, `SCL` `GPIO3`).
 - **Automatic blower or fan control:** Use the flue temperature sensor in a simple HA automation to switch a stove blower smart plug or ceiling fan on once the flue crosses ~350°F, and shut it off when the coals die down.
 - **Non-ESPHome probes:** The dashboard and HA package only need a numeric temperature `sensor.*` entity (plus optional Wi-Fi and uptime sensors), so MQTT probes, Zigbee bridges, or commercial Wi-Fi thermocouple monitors work too.
@@ -116,15 +144,11 @@ Once it boots, open `http://homeassistant.local:8123` in a browser, create your 
 5. Plug the ESP into your computer via USB and click **Install -> Plug into this computer** (in Chrome or Edge) to flash it once over USB. Every future edit flashes wirelessly over Wi-Fi.
 6. Back in Home Assistant, go to **Settings -> Devices & services** and click **Configure** on the auto-discovered **Wood Stove** ESPHome device. You should now see `sensor.wood_stove_flue_temperature`, `sensor.wood_stove_wifi_signal`, and `sensor.wood_stove_uptime`.
 
-### Step 3: Install HACS and the 3 dashboard cards (~10 min)
+### Step 3: Install HACS and card-mod (~10 min)
 
 1. Install **HACS** (Home Assistant Community Store) using the official [HACS setup guide](https://www.hacs.xyz/docs/use/download/download/).
-2. Open **HACS** in the sidebar and download these three frontend plugins:
-   - [`card-mod`](https://github.com/thomasloven/lovelace-card-mod)
-   - [`apexcharts-card`](https://github.com/RomRider/apexcharts-card)
-   - [`stack-in-card`](https://github.com/custom-cards/stack-in-card)
-3. Reload your browser (hard refresh) so Home Assistant loads the new cards.
-4. Click your user initials in the bottom-left sidebar and set Theme mode to **Dark**.
+2. Open **HACS** and download [card-mod](https://github.com/thomasloven/lovelace-card-mod) for the reference and probe cards.
+3. Reload the browser and select **Dark** theme mode in your profile.
 
 ### Step 4: Install the companion Home Assistant package (~5 min)
 
@@ -135,7 +159,9 @@ Once it boots, open `http://homeassistant.local:8123` in a browser, create your 
      packages: !include_dir_named packages
    ```
 3. Create a folder named `packages` inside `/config/`, create `packages/wood_stove.yaml`, and paste [`packages/wood_stove.yaml`](packages/wood_stove.yaml).
-4. Go to **Developer tools -> YAML -> Check configuration**. If it reports valid, restart Home Assistant.
+4. Create `/config/www/` if needed and copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) into it. Keep all three filenames unchanged.
+5. Go to **Developer tools -> YAML -> Check configuration**. If it reports valid, restart Home Assistant.
+6. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/stove-trace.js?v=6` as a **JavaScript module**. Only the trace module needs registration. Reload the browser.
 
 This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day log helper, and both automations. *(Requires Home Assistant 2024.10+ for the `triggers`/`conditions`/`actions` automation keys.)*
 
@@ -169,19 +195,22 @@ This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day 
 
 ## Quick start (existing Home Assistant users)
 
-1. Install HACS frontend cards: [`card-mod`](https://github.com/thomasloven/lovelace-card-mod), [`apexcharts-card`](https://github.com/RomRider/apexcharts-card), [`stack-in-card`](https://github.com/custom-cards/stack-in-card), and use HA dark mode.
+1. Install [card-mod](https://github.com/thomasloven/lovelace-card-mod) from HACS and use HA dark mode.
 2. Flash [`esphome/wood-stove.yaml`](esphome/wood-stove.yaml) or [`esphome/wood-stove-esp32c3.yaml`](esphome/wood-stove-esp32c3.yaml) (or point `config.json` at your existing flue sensor).
 3. Drop [`packages/wood_stove.yaml`](packages/wood_stove.yaml) into `config/packages/wood_stove.yaml` (with `packages: !include_dir_named packages`) and restart HA.
-4. Paste [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) into a dashboard's `views:` list.
+4. Copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) to `/config/www/`. Register `/local/stove-trace.js?v=6` as a JavaScript module under **Settings → Dashboards → ⋮ → Resources**, then reload the browser.
+5. Paste [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) into a dashboard's `views:` list.
 
 ---
+
+**Upgrading an existing installation** — Copy all three JavaScript files, update the existing stove resource to `/local/stove-trace.js?v=6`, replace the view and package, and reload the browser. Register the resource only once. The new statistics helpers use only a one-hour time window. The previous 1,000-sample cap can shorten the window with faster firmware. The dashboard also works at the older polling rate. Keep your board settings, credentials and entity names when updating firmware.
 
 ## Customizing thresholds, units, rooms, or entity IDs
 
 Both generated YAML files are built from [`config.json`](config.json) with zero npm dependencies (Node 18+):
 
 1. Edit [`config.json`](config.json) (entity IDs, temperature bands, hot-burn minutes/threshold, unit, optional `rooms` list, or footnote).
-2. To turn on the optional **"Where the heat went"** room-temperature card shown in the screenshots, populate `rooms` (and optionally `thermostatHumidity`) in `config.json`:
+2. To turn on the optional **Room temperatures** card, populate `rooms` (and optionally `thermostatHumidity`) in `config.json`:
 
 ```json
 "rooms": [
@@ -192,23 +221,30 @@ Both generated YAML files are built from [`config.json`](config.json) with zero 
 "thermostatHumidity": "sensor.thermostat_humidity"
 ```
 
+If you customize the bands, update the immediate-crossing list in the ESPHome filter as well. The list uses Fahrenheit even when Home Assistant displays Celsius. The generator leaves device YAML and credentials alone.
+
 3. Rebuild both YAMLs so the dashboard and HA package stay in sync:
 
 ```bash
 npm run build
 ```
 
-4. Validate YAML round-trip integrity (requires Python 3 + PyYAML):
+4. Validate YAML round trips and run the chart tests (requires Python 3 and PyYAML):
 
 ```bash
 npm run check
 ```
+
+With a C++17 compiler installed, `python3 tests/check-probe.py` also replays the firmware filters on the host without a device.
 
 ## Repo layout
 
 ```text
 config.json                      # Single source of truth for entities, bands, hot-burn targets, optional rooms
 dashboard/wood-stove-view.yaml   # Generated Home Assistant Sections view
+dashboard/stove-trace.js         # Live chart and separate Burns card
+dashboard/stove-panels.js        # Room temperatures, humidity and hot-burn progress
+dashboard/stove-data.js          # Time windows, burn comparisons and room response
 packages/wood_stove.yaml         # Generated HA package (helpers, statistics, automations)
 esphome/wood-stove.yaml                 # Wemos D1 mini (ESP8266) + MAX6675 ESPHome probe config
 esphome/wood-stove-esp32c3.yaml         # ESP32-C3 + MAX6675 ESPHome probe config

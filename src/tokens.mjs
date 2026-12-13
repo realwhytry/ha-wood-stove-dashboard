@@ -21,6 +21,7 @@ export const GLASS = {
   sheen: 'rgba(255,255,255,0.05)',
   edge: 'rgba(255,255,255,0.16)',
   activeRow: 'rgba(255,255,255,0.09)',
+  activeFill: 'rgba(255,255,255,0.105)',
   solid: '#1b1d23',
   highContrastBg: '#14161b',
   highContrastBorder: 'rgba(255,255,255,0.50)',

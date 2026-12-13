@@ -12,10 +12,10 @@ const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'
 const viewHeader = `# Wood Stove Dashboard View (Home Assistant Sections View)
 # Generated from config.json by \`npm run build\`. Edit config.json and re-run to customize.
 #
-# Required HACS frontend plugins (no custom HA theme needed; use HA dark mode):
-#   - card-mod
-#   - apexcharts-card
-#   - stack-in-card
+# Install card-mod from HACS and use HA dark mode.
+#
+# Copy stove-data.js, stove-panels.js and stove-trace.js from dashboard/ to /config/www/.
+# Register only /local/stove-trace.js?v=6 as a JavaScript module before opening the view.
 #
 # Entities expected (provided by packages/wood_stove.yaml and esphome/wood-stove.yaml):
 #   - ${config.entities.flue}

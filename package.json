@@ -6,7 +6,8 @@
   "description": "Glassmorphic Home Assistant Sections dashboard, companion package, and ESPHome probe config for monitoring a wood stove flue.",
   "scripts": {
     "build": "node src/build.mjs",
-    "check": "node src/verify.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "check": "node --check dashboard/stove-trace.js && node --check dashboard/stove-panels.js && node src/verify.mjs && npm test"
   },
   "engines": {
     "node": ">=18"
