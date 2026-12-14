@@ -114,7 +114,7 @@ test('the headline uses the two-minute boundary, even if readings are irregular'
 
   assert.equal(summary.change, 16);
   assert.equal(summary.rate, 8);
-  assert.equal(trendText(summary, '°F'), 'Up 16°F in 2 min');
+  assert.equal(trendText(summary, '°F'), 'Up 16° in 2 min');
   data[2].value = null;
   assert.equal(trendText(summarize(data, 0, 150000, [400, 550]), '°F'), 'Waiting for 2 min of data');
 });
@@ -125,7 +125,7 @@ test('the headline distinguishes small fluctuations from a spike and recovery in
   ), unit);
 
   assert.equal(label(501.35, 500.45), 'Steady over 2 min');
-  assert.equal(label(500, 498.2), 'Down 2°F in 2 min');
+  assert.equal(label(500, 498.2), 'Down 2° in 2 min');
   assert.equal(label(520, 500), 'No net change in 2 min');
   assert.equal(label(500.75, 500.25, '°C'), 'Steady over 2 min');
   assert.equal(label(500.75, 501, '°C'), 'Up 1°C in 2 min');

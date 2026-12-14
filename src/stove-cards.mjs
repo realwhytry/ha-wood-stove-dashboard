@@ -13,14 +13,14 @@ const limits = bands => bands.map(({ below, label, color }) => ({
   below: Number.isFinite(below) ? below : null, color, label: label ?? null,
 }));
 
-export function stoveTrace({ entity, hour, flue, unit }) {
+export function stoveTrace({ entity, hour, flue, unit, sessionStart }) {
   const chart = { entity, unit, target: flue.target, high: flue.bands[4].below };
 
-  const style = `--trace-ink: ${CHART.sweetSpot}; --trace-high: ${flue.bands[5].color};` +
+  const style = `--trace-cooling: ${flue.bands[1].color}; --trace-ink: ${CHART.sweetSpot}; --trace-high: ${flue.bands[5].color};` +
     ` --trace-tint: ${GLASS.activeFill}; --trace-edge: ${GLASS.edge}; --trace-ground: ${GLASS.solid};`;
 
   return panel({
-    type: 'custom:stove-trace', ...chart, hour, offline: flue.offlineLabel, bands: limits(flue.bands),
+    type: 'custom:stove-trace', ...chart, hour, sessionStart, offline: flue.offlineLabel, bands: limits(flue.bands),
   }, style);
 }
 
@@ -28,6 +28,6 @@ export const roomTemperatures = (rooms, bands, unit, thermostatHumidity) => pane
   type: 'custom:stove-rooms', rooms, bands: limits(bands), unit, thermostatHumidity,
 });
 
-export const dailyProgress = (entity, days, { from, minutes, burnAbove, barScaleMax, showDays }, unit) =>
-  panel({ type: 'custom:stove-hot-burn', entity, days, from, minutes, burnAbove, barScaleMax, showDays, unit },
+export const dailyProgress = (entity, days, { from, minutes, barScaleMax, showDays }, unit) =>
+  panel({ type: 'custom:stove-hot-burn', entity, days, from, minutes, barScaleMax, showDays, unit },
     `--progress: ${CHART.hotProgress};`);

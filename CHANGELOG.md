@@ -23,6 +23,9 @@ The 350 ms interval describes sampling. Probe response, Wi-Fi and screen updates
 
 ### What changed on screen
 
+- **Daily minutes stay visible after the goal.** “84 min · Target met” means the flue spent 84 minutes at or above your configured threshold across the day. The bars in Recent burn days now share a scale, with a mark at the target. This makes longer days easier to compare.
+- **A low reading alone can’t tell you whether a fire is starting or winding down.** The chart uses a sustained ten-minute trend and earlier flue readings to distinguish startup, renewed warming and cooling. Blue marks cooling below the target. The two-minute change still responds quickly, and warnings use the current reading. The new guides mark the configured burn-day threshold and the top of the low band.
+- **Temperature labels are shorter.** Fahrenheit readings use the degree symbol. The guidance now sits below the probe details. The [room configuration example](README.md#customizing-thresholds-units-rooms-or-entity-ids) shows how to include thermostat temperature and humidity together.
 - **The current temperature stays visible** while you look back over 1 hour, 6 hours, 24 hours or 7 days. The scale stays the same, so switching periods won’t make a small change look larger.
 - **Faster updates no longer shorten the hourly statistics.** The old 1,000-sample limit could cut the window short. At one recorded change per second, it covered only about 17 minutes. The high, average and low now use a time limit alone.
 - **We removed the Burns comparison card.** Two fires can be 40 minutes old and still have very different fuel loads and starting conditions. A “cooler than usual” headline gave those differences more weight than they deserved. The live trend, room readings, daily progress and recent burn days remain available.
@@ -36,5 +39,5 @@ The [optional archive guide](README.md#optional-history-for-modeling) describes 
 ### Updating an existing installation
 
 1. Keep your own entity IDs, thresholds and room settings. If you use the generator, rebuild the view and companion package from your configuration.
-2. Update the companion package and restart Home Assistant so the last-hour helpers use the new time window. Copy all three dashboard JavaScript files, update the existing resource to `/local/stove-trace.js?v=6`, replace the view and reload the browser. [Installation steps](README.md#quick-start-existing-home-assistant-users)
+2. Update the companion package and restart Home Assistant so the last-hour helpers use the new time window. Copy all three dashboard JavaScript files, update the existing resource to `/local/stove-trace.js?v=10`, replace the view and reload the browser. [Installation steps](README.md#quick-start-existing-home-assistant-users)
 3. **The firmware update is optional.** The chart still works with an existing sensor. To get faster reporting, apply the matching ESPHome example to your board, preserving your pins, credentials and entity names. If you customized the bands, match the filter’s Fahrenheit thresholds to them.

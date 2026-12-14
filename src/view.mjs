@@ -1,4 +1,5 @@
 // Builds the complete Home Assistant Sections view for the wood stove from config.json.
+import { temperatureSuffix } from '../dashboard/stove-data.js';
 import { background } from './backdrop.mjs';
 import { full, label, note } from './glass.mjs';
 import { dailyProgress, roomTemperatures, stoveTrace } from './stove-cards.mjs';
@@ -12,14 +13,14 @@ export const buildView = (config) => {
   const tooHot = bands[5];
   const hot = dailyProgress(entities.hotBurnToday, entities.burnDays, config.hotBurn, unit);
   const trace = stoveTrace({
-    entity: entities.flue, unit, flue,
+    entity: entities.flue, unit, flue, sessionStart: config.hotBurn.burnAbove,
     hour: { High: entities.flueHighLastHour, Average: entities.flueAverageLastHour, Low: entities.flueLowLastHour },
   });
 
   const ladderRows = [
     { range: `Under ${burn[0].from}°`, ...bands[0] },
     ...burn.map((band) => ({ range: `${band.from} to ${band.below}°`, ...band })),
-    { range: `Over ${burn.at(-1).below}°`, ...tooHot },
+    { range: `${burn.at(-1).below}° and up`, ...tooHot },
   ];
 
   const currentRow = (() => {
@@ -32,7 +33,7 @@ export const buildView = (config) => {
 
   const bandLadder = ladder(
     {
-      heading: `Aim for ${flue.target[0]} to ${flue.target[1]}${unit}`,
+      heading: `Aim for ${flue.target[0]} to ${flue.target[1]}${temperatureSuffix(unit)}`,
       rows: ladderRows.map((row) => ({ lead: row.range, text: row.label, color: row.color })),
       current: currentRow,
     },
@@ -68,10 +69,10 @@ export const buildView = (config) => {
   const sections = [{ column_span: 2, cards: [trace] }];
   const reference = [label('What the numbers mean'), bandLadder];
 
-  if (footnote) reference.push(note(footnote));
   if (heat) sections.push({ cards: [heat] });
   sections.push({ column_span: heat ? 2 : 1, cards: [hot, ...reference] });
   sections.push({ cards: [label('The probe'), probe] });
+  if (footnote) sections.push({ column_span: 3, cards: [note(footnote)] });
 
   return {
     title: view.title,

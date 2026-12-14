@@ -24,11 +24,11 @@
     "chartMax": "~1000",
     "offlineLabel": "Sensor offline",
     "bands": [
-      { "below": 100, "label": "Stove out", "color": "rgba(235,235,245,0.70)" },
-      { "below": 400, "label": "Too cool, open the air", "color": "#8ab4ff" },
-      { "below": 550, "label": "Warming up", "color": "#ffc27a" },
+      { "below": 100, "label": "Cold", "color": "rgba(235,235,245,0.70)" },
+      { "below": 400, "label": "Low temperature", "color": "#8ab4ff" },
+      { "below": 550, "label": "Below target", "color": "#ffc27a" },
       { "below": 750, "label": "Sweet spot", "color": "#ff9a3c" },
-      { "below": 900, "label": "Hot, right for a hot burn", "color": "#ff7a1a" },
+      { "below": 900, "label": "Hot burn", "color": "#ff7a1a" },
       { "below": 1050, "label": "Too hot, turn the air down", "color": "#ff5a4d" },
       { "below": 1112, "label": "Near probe limit, reading unreliable", "color": "#ff5a4d" },
       { "below": null, "label": "Probe limit reached", "color": "#ff5a4d" }
@@ -55,5 +55,5 @@
     { "below": null, "color": "#ff8a7d" }
   ],
   "thermostatHumidity": null,
-  "footnote": "A hot burn dries out creosote in the stovepipe and chimney. HearthStone asks for the stove on high for 35 to 45 minutes, once or twice a day, and gives no temperature. Stove forums put it anywhere from 600 to 700°F for 15 to 20 minutes up to 800 to 900°F for 30 to 45. A day counts here once the flue has spent 35 minutes at 750°F or above. It does not make up for slow, smouldering fires.\n\nRanges follow [Condar's flue guidance](https://www.condar.com/Probe-Instructions-EN.html), the HearthStone Manchester 8361 manual (pages 20 and 22) and the [Hearth.com flue temperature guide](https://www.hearth.com/talk/wiki/what-is-a-safe-flue-temp-what-is-too-hot/). The probe is rated to 1112°F; readings near that are unreliable."
+  "footnote": "A hot burn dries out creosote in the stovepipe and chimney. HearthStone asks for the stove on high for 35 to 45 minutes, once or twice a day, and gives no temperature. Stove forums put it anywhere from 600 to 700° for 15 to 20 minutes up to 800 to 900° for 30 to 45. A day counts here once the flue has spent 35 minutes at 750° or above. It does not make up for slow, smouldering fires.\n\nRanges follow [Condar's flue guidance](https://www.condar.com/Probe-Instructions-EN.html), the HearthStone Manchester 8361 manual (pages 20 and 22) and the [Hearth.com flue temperature guide](https://www.hearth.com/talk/wiki/what-is-a-safe-flue-temp-what-is-too-hot/). The probe is rated to 1112°; readings near that are unreliable."
 }

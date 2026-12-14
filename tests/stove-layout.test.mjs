@@ -12,6 +12,9 @@ for (const rooms of [[], [{ name: 'Study', entity: 'sensor.example' }]]) {
     const { cards } = stove.sections.find(s => s.cards.some(c => c.type === 'custom:stove-hot-burn'));
     const hot = cards.findIndex(c => c.type === 'custom:stove-hot-burn');
 
+    const trace = all.find(card => card.type === 'custom:stove-trace');
+    assert.equal(trace.sessionStart, config.hotBurn.burnAbove);
+    if (config.footnote) assert.equal(all.at(-1).content, config.footnote);
     assert.equal(cards[hot + 1].heading, 'What the numbers mean');
     assert.equal(all.some(c => c.type === 'custom:stove-burns'), false);
     assert.equal(all.filter(c => c.type === 'custom:stove-trace').length, 1);

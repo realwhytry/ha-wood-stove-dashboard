@@ -1,4 +1,6 @@
 // Push-only room readings and daily progress. No Recorder queries or device commands.
+import { dailyMinutes, temperatureSuffix } from './stove-data.js?v=10';
+
 const base = document.createElement('template');
 
 base.innerHTML = `
@@ -103,8 +105,11 @@ class Rooms extends Panel {
     const { rooms, unit, thermostatHumidity } = this.config;
     const humidities = rooms.filter(r => r.humidity).map(r => ({ name: r.name, entity: r.humidity }));
 
-    if (thermostatHumidity) humidities.push({ name: 'Thermostat', entity: thermostatHumidity });
-    this.$('h2').textContent = 'Room temperatures · ' + unit;
+    if (thermostatHumidity && !humidities.some(row => row.entity === thermostatHumidity)) {
+      humidities.push({ name: 'Thermostat', entity: thermostatHumidity });
+    }
+
+    this.$('h2').textContent = 'Room temperatures';
     this.$('ha-card').classList.toggle('full-house', rooms.length >= 5);
     this.$('summary').textContent = 'Humidity';
     this.$('details').hidden = !humidities.length;
@@ -152,26 +157,25 @@ function bar(parent, percent, short) {
 
 class HotBurn extends Panel {
   build() {
-    const { entity, days, from, minutes, unit, barScaleMax } = this.config;
+    const { entity, days, from, unit } = this.config;
     this.entities = [entity, days];
-    this.$('h2').textContent = 'Hot burn today · ' + from + unit + ' and above';
+    this.$('h2').textContent = 'Hot burn today · ' + from + temperatureSuffix(unit) + ' and above';
     this.$('summary').textContent = 'Recent burn days';
     this.total = append(this.$('.body'), 'div');
     this.total.className = 'total';
     const track = append(this.$('.body'), 'div');
     track.className = 'today';
     this.fill = bar(track, 0);
-    this.style.setProperty('--target', minutes / barScaleMax * 100 + '%');
   }
 
   paint() {
     if (!this.total) return;
 
-    const { entity, days, minutes, showDays, barScaleMax, burnAbove, unit } = this.config;
+    const { entity, days, minutes, showDays, barScaleMax, from, unit } = this.config;
     const hours = numeric(this.state(entity));
     const elapsed = hours === null ? null : Math.floor(hours * 60);
-    const complete = hours !== null && hours >= Number((minutes / 60).toFixed(4));
-    this.total.textContent = hours === null ? 'Unavailable' : complete ? 'Done today' : elapsed + ' of ' + minutes + ' min';
+    const complete = elapsed !== null && elapsed >= minutes;
+    this.total.textContent = dailyMinutes(hours, minutes);
     this.fill.style.width = (complete ? 100 : Math.max(0, hours * 60 / minutes * 100)) + '%';
 
     if (!this.$('details').open) return;
@@ -190,18 +194,24 @@ class HotBurn extends Panel {
       return;
     }
 
+    const entries = records.map(record => {
+      const [date, saved] = record.split(':');
+
+      return { date, amount: date === today ? Math.max(Number(saved), elapsed ?? 0) : Number(saved) };
+    });
+
+    const scale = Math.max(barScaleMax, minutes, ...entries.map(day => day.amount));
     const table = append(extra, 'table');
     table.className = 'days';
-    append(table, 'caption', 'Days over ' + burnAbove + unit + ' · ' + minutes + ' min target').className = 'empty';
+    table.style.setProperty('--target', minutes / scale * 100 + '%');
+    append(table, 'caption', 'Time at or above ' + from + temperatureSuffix(unit) + ' · ' + minutes + ' min target').className = 'empty';
 
-    for (const record of records) {
-      const [date, saved] = record.split(':');
-      const amount = date === today ? Math.max(Number(saved), elapsed ?? 0) : Number(saved);
+    for (const { date, amount } of entries) {
       const row = table.insertRow();
       const stamp = new Date(date + 'T12:00:00');
 
       append(row, 'th', date === today ? 'Today' : stamp.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })).scope = 'row';
-      bar(row.insertCell(), amount / barScaleMax * 100, amount < minutes);
+      bar(row.insertCell(), amount / scale * 100, amount < minutes);
       row.insertCell().textContent = amount + ' min';
     }
   }

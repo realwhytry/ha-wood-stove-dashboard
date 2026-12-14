@@ -1,6 +1,6 @@
 // Independent live and burn history cards share one interactive plot.
-import './stove-panels.js?v=6';
-import { BUCKET, MAX_GAP, MINUTE, aggregateTrace, burnReading, burnSessions, compareBurn, currentReading, mergeReadings, reading, roomResponse, summarize, trendText } from './stove-data.js?v=6';
+import './stove-panels.js?v=10';
+import { BUCKET, MAX_GAP, MINUTE, PHASE_HISTORY, aggregateTrace, burnReading, burnSessions, compareBurn, currentReading, fluePhases, mergeReadings, priorHeat, reading, roomResponse, summarize, temperatureSuffix, trendText } from './stove-data.js?v=10';
 
 const HOUR = 60 * MINUTE;
 
@@ -47,7 +47,6 @@ function chartTemplate({ controls, legend, details = '' }) {
   header { display:grid; grid-template-columns:auto minmax(0,1fr); gap:16px; }
   .title { font-size:11px; font-weight:600; color:var(--secondary-text-color); letter-spacing:.1em; text-transform:uppercase; }
   .reading { display:flex; align-items:baseline; letter-spacing:-.04em; font-size:clamp(44px,13.5cqi,68px); font-weight:300; line-height:1.08; }
-  .reading small { font-size:.56em; font-weight:400; letter-spacing:-.02em; margin-left:2px; }
   .direction { text-align:right; text-wrap:balance; line-height:1.3; }
   .trend { font-size:clamp(16px,4.8cqi,24px); font-weight:500; letter-spacing:-.02em; }
   .band { font-size:15px; margin-top:4px; color:var(--secondary-text-color); }
@@ -92,6 +91,8 @@ function chartTemplate({ controls, legend, details = '' }) {
   .typical { stroke:var(--secondary-text-color); stroke-width:1.5; stroke-dasharray:5 4; }
   .limit { stroke:var(--trace-high); stroke-dasharray:4 5; }
   .marker { fill:var(--trace-ink); stroke:var(--trace-ground); stroke-width:2; }
+  .series.cooling { stroke:var(--trace-cooling); }
+  .marker.cooling { fill:var(--trace-cooling); }
   .peer { fill:var(--secondary-text-color); }
   .cursor { stroke:var(--secondary-text-color); }
   svg text { font:inherit; font-size:11px; fill:var(--secondary-text-color); }
@@ -130,7 +131,7 @@ function chartTemplate({ controls, legend, details = '' }) {
     button { padding:0 4px; font-size:13px; }
     .band { font-size:14px; }
     .key { font-size:12px; margin-top:8px; }
-    svg { height:128px; }
+    svg { height:152px; }
     .plot { margin-top:12px; }
     .trend { font-size:16px; }
     nav { gap:2px; }
@@ -148,7 +149,7 @@ function chartTemplate({ controls, legend, details = '' }) {
     .burn-key b { font-size:14px; }
     .burn-key span::before { width:12px; }
     .context, table, thead th { font-size:12px; }
-    svg { height:100px; }
+    svg { height:144px; }
   }
 </style>
 <style class="surface"></style>
@@ -177,7 +178,7 @@ const traceTemplate = chartTemplate({
   controls: `
   <div class="title">Flue temperature</div>
   <header>
-    <div class="reading"><span class="current">—</span><small class="unit"></small></div>
+    <div class="reading"><span class="current">—</span><span class="unit"></span></div>
     <div class="direction"><div class="trend"></div><div class="band"></div></div>
   </header>
   <nav aria-label="Flue chart period">
@@ -248,6 +249,26 @@ function pathFor(points, x, y, gap) {
   flush();
 
   return path;
+}
+
+// Keep strokes continuous at color changes. pathFor still breaks at outages
+// and preserves the extrema in each pixel column.
+function drawSeries(add, chart) {
+  const { points, x, y, phases } = chart;
+  const gap = chart.gap ?? (chart.typical ? BUCKET : MAX_GAP);
+  let start = 0;
+  let cooling = phases?.[0] === 'Cooling down';
+
+  for (let i = 1; i <= points.length; i++) {
+    const next = phases?.[i] === 'Cooling down';
+
+    if (i < points.length && next === cooling) continue;
+
+    const segment = points.slice(start, i);
+    add('path', { d: pathFor(segment, x, y, gap), class: cooling ? 'series cooling' : 'series' });
+    start = i - 1;
+    cooling = next;
+  }
 }
 
 function svgNode(parent, name, props, label) {
@@ -509,7 +530,8 @@ class StoveChart extends HTMLElement {
     }
 
     const labels = [];
-    const ticks = [high, target[0], target[1], bottom];
+    const guides = typical || !this.config.sessionStart ? [] : [this.config.bands[1].below, this.config.sessionStart];
+    const ticks = [high, target[0], target[1], ...guides, bottom];
 
     for (const tick of new Set(ticks)) {
       if (tick < bottom || tick > ceiling) continue;
@@ -543,10 +565,13 @@ class StoveChart extends HTMLElement {
     if (compare) add('path', { d: pathFor(typical, x, y, BUCKET), class: 'typical' });
 
     if (maxima?.length) add('path', { d: pathFor(maxima, x, y, chart.gap), class: 'maxima' });
-    add('path', { d: pathFor(points, x, y, chart.gap ?? (typical ? BUCKET : MAX_GAP)), class: 'series' });
+    drawSeries(add, chart);
     const last = points.at(-1);
 
-    if (live && last?.value != null) add('circle', { cx: x(last.time), cy: y(last.value), r: 5, class: 'marker' });
+    if (live && last?.value != null) {
+      const marker = chart.phases?.at(-1) === 'Cooling down' ? 'marker cooling' : 'marker';
+      add('circle', { cx: x(last.time), cy: y(last.value), r: 5, class: marker });
+    }
 
     chart.line = add('line', { y1: 8, y2: height + 8, class: 'cursor' });
 
@@ -637,7 +662,7 @@ class StoveTrace extends StoveChart {
 
     if (last && p.time === last.time) this.live.pop();
     this.live.push(p);
-    const cutoff = Date.now() - HOUR - MAX_GAP;
+    const cutoff = Date.now() - HOUR - PHASE_HISTORY - MAX_GAP;
 
     if (this.live[0].time < cutoff) this.live = this.live.filter(pt => pt.time >= cutoff);
   }
@@ -664,9 +689,17 @@ class StoveTrace extends StoveChart {
 
   ensureHistory() {
     if (this.ha.connected === false) return;
-    // Always seed the current trend once. Day and week statistics are
-    // independent, lazy requests. Switching periods reuses in-flight work.
+    // The raw window drives every live header. Only consult older statistics
+    // for a low flue when the beginning of this fire is outside that window.
     this.request(60);
+
+    const bands = this.config.bands;
+    const value = this.live.at(-1)?.value;
+
+    if (bands && value >= bands[0].below && value < bands[1].below &&
+        this.history.has(60) && !this.live.some(p => p.value !== null && (p.value < bands[0].below || p.value >= bands[1].below))) {
+      this.request(1440);
+    }
 
     if (!this.isLive) this.request(this.minutes);
   }
@@ -676,15 +709,16 @@ class StoveTrace extends StoveChart {
     const now = Date.now();
 
     if (period === 60) {
-      const from = new Date(now - HOUR - MAX_GAP).toISOString();
+      const from = new Date(now - HOUR - PHASE_HISTORY - MAX_GAP).toISOString();
 
       const rows = await this.ha.callApi('GET', 'history/period/' + from +
         '?minimal_response&no_attributes&filter_entity_id=' + encodeURIComponent(entity));
 
       if (generation !== this.generation) return;
 
-      this.live = mergeReadings((rows[0] ?? []).map(reading), this.live, now - HOUR - MAX_GAP);
+      this.live = mergeReadings((rows[0] ?? []).map(reading), this.live, now - HOUR - PHASE_HISTORY - MAX_GAP);
       this.history.set(period, { time: now });
+      this.ensureHistory();
 
       return;
     }
@@ -694,15 +728,16 @@ class StoveTrace extends StoveChart {
     if (generation === this.generation) this.history.set(period, { time: now, rows });
   }
 
-  updateHeader(now, summary) {
+  updateHeader(now, summary, phase) {
     const value = currentReading(this.lastState, this.ha.connected !== false, now, this.config);
     const { band, number, problem, recent, age, unit } = value;
     const trend = this.$('.trend');
-    const name = band?.label ?? '';
+    const name = (recent && phase) || band?.label || '';
     const heading = problem || (recent ? trendText(summary, unit) : 'Last change ' + duration(age) + ' ago');
-    this.$('.reading').style.color = band?.color || 'var(--secondary-text-color)';
+    this.$('.reading').style.color = name === 'Cooling down' ? 'var(--trace-cooling)'
+      : recent && phase ? 'var(--trace-ink)' : band?.color || 'var(--secondary-text-color)';
     this.$('.current').textContent = number ?? '—';
-    this.$('.unit').textContent = unit ?? '';
+    this.$('.unit').textContent = temperatureSuffix(unit) ?? '';
     trend.textContent = heading;
     trend.classList.toggle('problem', Boolean(problem));
     this.$('.band').textContent = name;
@@ -712,10 +747,11 @@ class StoveTrace extends StoveChart {
     return value;
   }
 
-  liveChart(start, end, summary, value) {
+  liveChart(start, end, summary, value, phases) {
     const points = this.live.filter(p => p.time >= start && p.time <= end);
     const { rate, inRange, observed, peak } = summary;
-    const { unit, hour, target } = this.config;
+    const { hour, target } = this.config;
+    const unit = temperatureSuffix(this.config.unit);
 
     const metrics = [
       ['Rate over 2 min', value.recent && rate !== null ? signed(rate) + '°/min' : '—'],
@@ -736,6 +772,8 @@ class StoveTrace extends StoveChart {
 
     return {
       points, start, end, live: value.recent, metrics,
+      phases: phases.slice(phases.length - points.length),
+      note: 'Blue shows cooling over ten minutes. The two-minute reading above responds faster.',
       context: observed ? duration(inRange) + ' in range' : 'No measured interval',
     };
   }
@@ -746,7 +784,7 @@ class StoveTrace extends StoveChart {
     const traceEnd = weekly ? (data?.time ?? end) : end;
     const trace = aggregateTrace(data?.rows ?? [], this.minutes, traceEnd, weekly || !data ? [] : this.live);
     const { peak, points } = trace;
-    const unit = this.config.unit;
+    const unit = temperatureSuffix(this.config.unit);
     const label = weekly ? 'Hourly' : '5 min';
     const last = points.at(-1);
     const live = !weekly && value.recent && last?.value != null && traceEnd - last.time <= MAX_GAP;
@@ -770,12 +808,19 @@ class StoveTrace extends StoveChart {
     const end = Math.max(Date.now(), this.live.at(-1)?.time ?? 0);
     const start = end - (this.isLive ? this.minutes : 10) * MINUTE;
     const summary = summarize(this.live, start, end, this.config.target);
-    const current = this.updateHeader(end, summary);
+    const older = this.history.get(1440)?.rows ?? [];
+    const heated = priorHeat(older, this.live[0]?.time ?? end, this.config.bands);
+    const phases = fluePhases(this.live, this.config, MAX_GAP, heated);
+    const current = this.updateHeader(end, summary, phases.at(-1));
 
     if (!draw) return;
 
-    const chart = this.isLive ? this.liveChart(start, end, summary, current) : this.longChart(end, current);
+    const chart = this.isLive ? this.liveChart(start, end, summary, current, phases) : this.longChart(end, current);
     const { points, maxima } = chart;
+
+    if (!this.isLive && chart.gap === BUCKET) {
+      chart.phases = fluePhases(points, this.config, BUCKET);
+    }
 
     for (const button of this.shadowRoot.querySelectorAll('button')) {
       button.setAttribute('aria-pressed', Number(button.dataset.minutes) === this.minutes);
@@ -790,7 +835,7 @@ class StoveTrace extends StoveChart {
   describe(index, inspecting) {
     const chart = this.chart;
     const p = chart.points[index];
-    const value = p.value === null ? 'Offline' : Math.round(p.value) + this.config.unit;
+    const value = p.value === null ? 'Offline' : Math.round(p.value) + temperatureSuffix(this.config.unit);
 
     const clockLabel = this.isLive ? preciseTime.format(p.time)
       : this.minutes <= 360 ? timeLabel(p.time) : dateTime.format(p.time);
@@ -805,6 +850,7 @@ class StoveTrace extends StoveChart {
       chart.scrubDot.setAttribute('visibility', show ? 'visible' : 'hidden');
 
       if (show) {
+        chart.scrubDot.classList.toggle('cooling', chart.phases?.[index] === 'Cooling down');
         chart.scrubDot.setAttribute('cx', chart.x(p.time));
         chart.scrubDot.setAttribute('cy', chart.y(p.value));
       }

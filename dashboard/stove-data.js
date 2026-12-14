@@ -70,6 +70,9 @@ export function summarize(points, start, end, [low, high]) {
   return { peak, inRange, observed, rate, change, swing };
 }
 
+// Keep the actual unit for scale, trend thresholds and assistive labels.
+export const temperatureSuffix = unit => unit === '°F' ? '°' : unit;
+
 // A return to the starting temperature after a spike is different from
 // two quiet minutes. The display ignores excursions smaller than 1°C.
 export function trendText({ change, swing }, unit) {
@@ -81,7 +84,7 @@ export function trendText({ change, swing }, unit) {
 
   if (!amount) return 'No net change in 2 min';
 
-  return (change > 0 ? 'Up ' : 'Down ') + amount + unit + ' in 2 min';
+  return (change > 0 ? 'Up ' : 'Down ') + amount + temperatureSuffix(unit) + ' in 2 min';
 }
 
 // Never show a number from cached history as the current measurement.
@@ -291,4 +294,134 @@ export function roomResponse(history, start, end) {
     hour: through >= start + hour ? delta(afterHour ?? value) : null,
     twoHours: through >= start + 2 * hour ? delta(value) : null,
   };
+}
+
+export function dailyMinutes(hours, target) {
+  if (hours === null) return 'Unavailable';
+
+  const elapsed = Math.floor(hours * 60);
+
+  return elapsed >= target
+    ? elapsed + ' min · Target met' : elapsed + ' of ' + target + ' min';
+}
+
+const PHASE_WINDOW = 10 * MINUTE;
+
+const PHASE_HOLD = 2 * MINUTE;
+
+export const PHASE_HISTORY = PHASE_WINDOW + PHASE_HOLD;
+
+// Use older five-minute statistics only to distinguish a cold start from a
+// rebound. If the earlier state is unknown, say "Warming up" without guessing.
+export function priorHeat(rows, before, bands) {
+  let next = before;
+
+  for (let i = rows.length - 1; i >= 0; i--) {
+    const row = rows[i];
+
+    if (row.start + BUCKET > before) continue;
+
+    if (next - row.start > 2 * BUCKET || !Number.isFinite(row.max)) break;
+
+    if (row.max < bands[0].below) return false;
+
+    if (row.max >= bands[1].below) return true;
+    next = row.start;
+  }
+
+  return null;
+}
+
+// Average only the samples in each trailing half-minute. This keeps a single
+// converter step from repeatedly cancelling an otherwise sustained direction.
+// Use raw values separately for every band and warning decision.
+function phaseReadings(points) {
+  const means = [];
+  let first = 0;
+  let sum = 0;
+
+  for (const [i, point] of points.entries()) {
+    if (point.value === null) {
+      first = i + 1;
+      sum = 0;
+      means.push(null);
+      continue;
+    }
+
+    while (points[first].time <= point.time - MINUTE / 2) sum -= points[first++].value;
+    sum += point.value;
+    means.push(sum / (i - first + 1));
+  }
+
+  return means;
+}
+
+// Evaluate both ends of the moving window. With irregular Recorder samples the
+// delta can change as an old reading expires, even when no new value arrives.
+export function fluePhases(points, config, gap = MAX_GAP, heated = null) {
+  const phases = points.map(() => null);
+
+  if (gap > BUCKET || !config.bands?.[1]) return phases;
+
+  const means = phaseReadings(points);
+  const cold = config.bands[0].below;
+  const warm = config.bands[1].below;
+  const threshold = config.unit === '°C' ? 5 / 1.8 : 5;
+  let anchor = 0;
+  let direction = 0;
+  let pending = 0;
+  let since = 0;
+
+  function assess(time, delta) {
+    const next = Math.abs(delta) >= threshold ? Math.sign(delta) : 0;
+
+    if (next !== pending) {
+      pending = next;
+      since = time;
+    }
+
+    if (time - since >= PHASE_HOLD) direction = next;
+  }
+
+  for (let i = 0; i < points.length; i++) {
+    const { time, value } = points[i];
+    const previous = points[i - 1];
+
+    if (value == null || (previous && time - previous.time > gap)) {
+      anchor = value == null ? i + 1 : i;
+      heated = null;
+      direction = pending = 0;
+
+      if (value == null) continue;
+    }
+
+    if (value < cold) heated = false;
+    else if (value >= warm) heated = true;
+
+    const boundary = time - PHASE_WINDOW;
+
+    if (points[anchor].time > boundary) continue;
+
+    while (anchor < i && points[anchor + 1].time <= boundary) {
+      anchor++;
+
+      if (points[anchor].time < boundary) {
+        assess(points[anchor].time + PHASE_WINDOW, means[i - 1] - means[anchor]);
+      }
+    }
+
+    assess(time, means[i] - means[anchor]);
+
+    // The numeric bands always take priority when cold, in range or high.
+    if (value < cold || value >= config.target[0]) continue;
+
+    if (direction < 0) phases[i] = 'Cooling down';
+
+    if (direction > 0) {
+      if (value >= warm || heated === null) phases[i] = 'Warming up';
+      else phases[i] = heated ? 'Warming again' : 'Starting up';
+    }
+  }
+
+  return phases;
 }
