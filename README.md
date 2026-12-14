@@ -2,6 +2,8 @@
 
 A dark-glass Home Assistant dashboard view, companion HA package, and ESPHome thermocouple config for tracking wood stove flue temperatures and daily creosote hot burns. Written so you can go from no smart-home setup at all to checking your stove on your phone at home or away.
 
+[Release notes](CHANGELOG.md) · See which flue changes reach Home Assistant immediately, why the chart changed and how to upgrade.
+
 - Already running Home Assistant? Jump to [Quick start](#quick-start-existing-home-assistant-users).
 - Starting from scratch? Follow the [Zero-to-Dashboard Guide](#zero-to-dashboard-guide-starting-from-scratch).
 
@@ -24,7 +26,7 @@ A dark-glass Home Assistant dashboard view, companion HA package, and ESPHome th
 
 ## How fast is it?
 
-The probe samples every 350 ms. It sends stock threshold crossings, reported faults and recovery on the first sample. It compares each reading with the last one sent.
+The three ESPHome examples now sample the flue every 350 ms, down from 15 seconds. Updating the dashboard alone leaves your probe’s reporting rate unchanged. It sends stock threshold crossings, reported faults and recovery on the first sample. It compares each reading with the last one sent.
 
 | Flue temperature | Change sent immediately | Smaller changes |
 | --- | --- | --- |
@@ -223,6 +225,25 @@ npm run check
 ```
 
 With a C++17 compiler installed, `python3 tests/check-probe.py` also replays the firmware filters on the host without a device.
+
+## Optional history for modeling
+
+If you only want to monitor the stove, you can skip this section. Home Assistant supplies the history the dashboard needs. The repository doesn’t install an archive or send your readings to the project.
+
+For longer studies, one option is to copy new Home Assistant history into a local SQLite database every hour, before Recorder purges it. Keep the original timestamps and units. An hourly copy can preserve individual state changes even when several occur within a minute. The probe filters readings before Home Assistant receives them, so the archive can’t reconstruct every 350 ms sample.
+
+| What to save | What it helps you study |
+| --- | --- |
+| Flue temperature changes, timestamps and gaps | How quickly a fire heats up and cools down |
+| Temperature and humidity by room | Which rooms warm first and how long they hold heat |
+| Outdoor temperature, wind, humidity, pressure, dew point and cloud cover | How weather changes the results |
+| Thermostat mode, heating activity, fan state and setpoint | When another heat source or the fan may have affected a room |
+| Burn start, end, peak, time in each band and daily totals | How similar fires compare over time |
+| Hourly lows, averages and highs | Longer seasonal patterns |
+
+**A first experiment.** For each completed burn, find the highest flue reading. Compare the living room temperature at that time with its temperature one hour later. Skip intervals with missing readings or active central heating. Group the remaining burns by outdoor temperature and report the median change and sample count for each group.
+
+That gives you a baseline for testing a model on later burns. If you want a live forecast, use only information available at prediction time. You can identify the final peak only after the burn ends.
 
 ## Repo layout
 
