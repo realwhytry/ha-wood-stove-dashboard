@@ -1,11 +1,11 @@
 // Push-only room readings and daily progress. No Recorder queries or device commands.
-import { dailyMinutes, temperatureSuffix } from './stove-data.js?v=10';
+import { dailyMinutes, temperatureSuffix } from './stove-data.js?v=11';
 
 const base = document.createElement('template');
 
 base.innerHTML = `
 <style>
-  :host { display:block; min-width:0; container-type:inline-size; }
+  :host { display:block; min-width:0; overflow-anchor:none; }
   ha-card { display:block; padding:24px; font-variant-numeric:tabular-nums; color:var(--primary-text-color); }
   h2 { margin:0; font-size:11px; font-weight:600; letter-spacing:.1em; line-height:1.4; text-transform:uppercase; color:var(--secondary-text-color); }
   table { border-collapse:collapse; width:100%; margin-top:8px; }
@@ -40,14 +40,12 @@ base.innerHTML = `
     .full-house td { font-size:23px; }
     .full-house details td { font-size:14px; }
   }
-  @container (max-width:540px) {
-    ha-card { padding:20px 16px; }
-    details { margin-bottom:-12px; }
-  }
+  ha-card.compact { padding:20px 16px; }
+  ha-card.compact details:not([open]) { margin-bottom:-12px; }
   @media (max-height:700px) and (max-width:480px) {
     th, td { padding:4px 0; }
     td { font-size:19px; }
-    ha-card { padding:16px 12px; }
+    ha-card, ha-card.compact { padding:16px 12px; }
   }
 </style>
 <style class="surface"></style>
@@ -68,12 +66,41 @@ function append(parent, tag, text) {
   return el;
 }
 
+function setText(el, value) {
+  const text = value == null ? '' : String(value);
+
+  if (el.firstChild?.nodeType === 3 && el.childNodes.length === 1) {
+    if (el.firstChild.data !== text) el.firstChild.data = text;
+
+    return;
+  }
+
+  if (el.textContent !== text) el.textContent = text;
+}
+
 class Panel extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: 'open' }).append(base.content.cloneNode(true));
     this.$ = name => this.shadowRoot.querySelector(name);
     this.$('details').ontoggle = () => this.paint();
+    this.observer = new ResizeObserver(() => this.syncSize());
+  }
+
+  syncSize() {
+    const width = this.getBoundingClientRect().width;
+
+    if (!width) return;
+    this.$('ha-card').classList.toggle('compact', width <= 540);
+  }
+
+  connectedCallback() {
+    this.syncSize();
+    this.observer.observe(this);
+  }
+
+  disconnectedCallback() {
+    this.observer.disconnect();
   }
 
   setConfig(config) {
@@ -138,8 +165,10 @@ class Rooms extends Panel {
       const band = degrees && value !== null && this.config.bands.find(b => b.below == null || value < b.below);
       const text = value == null ? '—' : value.toFixed(degrees ? 1 : 0) + suffix;
 
-      if (text !== cell.textContent) cell.textContent = text;
-      cell.style.color = band?.color ?? '';
+      setText(cell, text);
+      const color = band?.color ?? '';
+
+      if (cell.style.color !== color) cell.style.color = color;
     }
   }
 }
@@ -165,6 +194,8 @@ class HotBurn extends Panel {
     this.total.className = 'total';
     const track = append(this.$('.body'), 'div');
     track.className = 'today';
+    this.extraKey = null;
+    this.extraNode = null;
     this.fill = bar(track, 0);
   }
 
@@ -175,45 +206,58 @@ class HotBurn extends Panel {
     const hours = numeric(this.state(entity));
     const elapsed = hours === null ? null : Math.floor(hours * 60);
     const complete = elapsed !== null && elapsed >= minutes;
-    this.total.textContent = dailyMinutes(hours, minutes);
-    this.fill.style.width = (complete ? 100 : Math.max(0, hours * 60 / minutes * 100)) + '%';
+    setText(this.total, dailyMinutes(hours, minutes));
+    const width = (complete ? 100 : Math.max(0, hours * 60 / minutes * 100)) + '%';
+
+    if (this.fill.style.width !== width) this.fill.style.width = width;
 
     if (!this.$('details').open) return;
 
     const extra = this.$('.extra');
-    extra.replaceChildren();
     const formatter = new Intl.DateTimeFormat('sv-SE', { timeZone: this.ha?.config?.time_zone });
     const today = formatter.format(Date.now());
+    const rawDays = this.state(days)?.state;
 
-    const records = (this.state(days)?.state ?? '').split(',')
+    const records = (rawDays ?? '').split(',')
       .filter(v => /^\d{4}-\d{2}-\d{2}:\d+$/.test(v)).sort().reverse().slice(0, showDays);
 
+    const key = [today, elapsed ?? '', rawDays ?? ''].join('\0');
+
+    if (key === this.extraKey) return;
+    this.extraKey = key;
+
+    let next;
+
     if (!records.length) {
-      append(extra, 'div', this.state(days)?.state === '' ? 'No burn days recorded yet.' : 'Burn history unavailable').className = 'empty';
+      next = document.createElement('div');
+      next.className = 'empty';
+      next.textContent = rawDays === '' ? 'No burn days recorded yet.' : 'Burn history unavailable';
+    } else {
+      const entries = records.map(record => {
+        const [date, saved] = record.split(':');
 
-      return;
+        return { date, amount: date === today ? Math.max(Number(saved), elapsed ?? 0) : Number(saved) };
+      });
+
+      const scale = Math.max(barScaleMax, minutes, ...entries.map(day => day.amount));
+      next = document.createElement('table');
+      next.className = 'days';
+      next.style.setProperty('--target', minutes / scale * 100 + '%');
+      append(next, 'caption', 'Time at or above ' + from + temperatureSuffix(unit) + ' · ' + minutes + ' min target').className = 'empty';
+
+      for (const { date, amount } of entries) {
+        const row = next.insertRow();
+        const stamp = new Date(date + 'T12:00:00');
+
+        append(row, 'th', date === today ? 'Today' : stamp.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })).scope = 'row';
+        bar(row.insertCell(), amount / scale * 100, amount < minutes);
+        row.insertCell().textContent = amount + ' min';
+      }
     }
 
-    const entries = records.map(record => {
-      const [date, saved] = record.split(':');
-
-      return { date, amount: date === today ? Math.max(Number(saved), elapsed ?? 0) : Number(saved) };
-    });
-
-    const scale = Math.max(barScaleMax, minutes, ...entries.map(day => day.amount));
-    const table = append(extra, 'table');
-    table.className = 'days';
-    table.style.setProperty('--target', minutes / scale * 100 + '%');
-    append(table, 'caption', 'Time at or above ' + from + temperatureSuffix(unit) + ' · ' + minutes + ' min target').className = 'empty';
-
-    for (const { date, amount } of entries) {
-      const row = table.insertRow();
-      const stamp = new Date(date + 'T12:00:00');
-
-      append(row, 'th', date === today ? 'Today' : stamp.toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })).scope = 'row';
-      bar(row.insertCell(), amount / scale * 100, amount < minutes);
-      row.insertCell().textContent = amount + ' min';
-    }
+    extra.append(next);
+    this.extraNode?.remove();
+    this.extraNode = next;
   }
 }
 

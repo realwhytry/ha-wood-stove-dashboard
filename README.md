@@ -152,7 +152,7 @@ Once it boots, open `http://homeassistant.local:8123` in a browser, create your 
 3. Create a folder named `packages` inside `/config/`, create `packages/wood_stove.yaml`, and paste [`packages/wood_stove.yaml`](packages/wood_stove.yaml).
 4. Create `/config/www/` if needed and copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) into it. Keep all three filenames unchanged.
 5. Go to **Developer tools -> YAML -> Check configuration**. If it reports valid, restart Home Assistant.
-6. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/stove-trace.js?v=10` as a **JavaScript module**. Only the trace module needs registration. Reload the browser.
+6. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/stove-trace.js?v=11` as a **JavaScript module**. Only the trace module needs registration. Reload the browser.
 
 This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day log helper, and both automations. *(Requires Home Assistant 2024.10+ for the `triggers`/`conditions`/`actions` automation keys.)*
 
@@ -189,12 +189,12 @@ This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day 
 1. Install [card-mod](https://github.com/thomasloven/lovelace-card-mod) from HACS and use HA dark mode.
 2. Flash [`esphome/wood-stove.yaml`](esphome/wood-stove.yaml) or [`esphome/wood-stove-esp32c3.yaml`](esphome/wood-stove-esp32c3.yaml) (or point `config.json` at your existing flue sensor).
 3. Drop [`packages/wood_stove.yaml`](packages/wood_stove.yaml) into `config/packages/wood_stove.yaml` (with `packages: !include_dir_named packages`) and restart HA.
-4. Copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) to `/config/www/`. Register `/local/stove-trace.js?v=10` as a JavaScript module under **Settings → Dashboards → ⋮ → Resources**, then reload the browser.
+4. Copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) to `/config/www/`. Register `/local/stove-trace.js?v=11` as a JavaScript module under **Settings → Dashboards → ⋮ → Resources**, then reload the browser.
 5. Paste [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) into a dashboard's `views:` list.
 
 ---
 
-**Upgrading an existing installation** — Copy all three JavaScript files, update the existing stove resource to `/local/stove-trace.js?v=10`, replace the view and package, and reload the browser. Register the resource only once. The new statistics helpers use only a one-hour time window. The previous 1,000-sample cap can shorten the window with faster firmware. The dashboard also works at the older polling rate. Keep your board settings, credentials and entity names when updating firmware.
+**Upgrading an existing installation** — Copy all three JavaScript files, update the existing stove resource to `/local/stove-trace.js?v=11`, replace the view and package, and reload the browser. Register the resource only once. The new statistics helpers use only a one-hour time window. The previous 1,000-sample cap can shorten the window with faster firmware. The dashboard also works at the older polling rate. Keep your board settings, credentials and entity names when updating firmware.
 
 ## Customizing thresholds, units, rooms, or entity IDs
 

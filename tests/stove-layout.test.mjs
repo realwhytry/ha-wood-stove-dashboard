@@ -21,3 +21,17 @@ for (const rooms of [[], [{ name: 'Study', entity: 'sensor.example' }]]) {
     assert.equal(all.filter(c => c.type === 'custom:stove-rooms').length, rooms.length ? 1 : 0);
   });
 }
+
+test('custom stove cards avoid WebKit inline-size scroll-anchor jumps during live updates', () => {
+  const trace = readFileSync(new URL('../dashboard/stove-trace.js', import.meta.url), 'utf8');
+  const panels = readFileSync(new URL('../dashboard/stove-panels.js', import.meta.url), 'utf8');
+
+  for (const src of [trace, panels]) {
+    assert.doesNotMatch(src, /container-type\s*:\s*inline-size/);
+    assert.match(src, /overflow-anchor\s*:\s*none/);
+    assert.match(src, /function setText\(/);
+  }
+
+  assert.doesNotMatch(trace, /this\.svg\.replaceChildren\(/);
+  assert.doesNotMatch(panels, /extra\.replaceChildren\(/);
+});

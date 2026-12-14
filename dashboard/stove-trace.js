@@ -1,6 +1,6 @@
 // Independent live and burn history cards share one interactive plot.
-import './stove-panels.js?v=10';
-import { BUCKET, MAX_GAP, MINUTE, PHASE_HISTORY, aggregateTrace, burnReading, burnSessions, compareBurn, currentReading, fluePhases, mergeReadings, priorHeat, reading, roomResponse, summarize, temperatureSuffix, trendText } from './stove-data.js?v=10';
+import './stove-panels.js?v=11';
+import { BUCKET, MAX_GAP, MINUTE, PHASE_HISTORY, aggregateTrace, burnReading, burnSessions, compareBurn, currentReading, fluePhases, mergeReadings, priorHeat, reading, roomResponse, summarize, temperatureSuffix, trendText } from './stove-data.js?v=11';
 
 const HOUR = 60 * MINUTE;
 
@@ -36,7 +36,7 @@ function chartTemplate({ controls, legend, details = '' }) {
   template.innerHTML = `
 <style>
   :host {
-    display:block; min-width:0; container-type:inline-size;
+    display:block; min-width:0; overflow-anchor:none;
     --trace-ink:var(--warning-color,currentColor); --trace-high:var(--error-color,currentColor);
     --trace-tint:var(--secondary-background-color); --trace-rule:var(--divider-color,currentColor);
     --trace-ground:var(--card-background-color);
@@ -46,16 +46,14 @@ function chartTemplate({ controls, legend, details = '' }) {
   header, summary, dl div { justify-content:space-between; }
   header { display:grid; grid-template-columns:auto minmax(0,1fr); gap:16px; }
   .title { font-size:11px; font-weight:600; color:var(--secondary-text-color); letter-spacing:.1em; text-transform:uppercase; }
-  .reading { display:flex; align-items:baseline; letter-spacing:-.04em; font-size:clamp(44px,13.5cqi,68px); font-weight:300; line-height:1.08; }
+  .reading { display:flex; align-items:baseline; letter-spacing:-.04em; font-size:clamp(44px,calc(13.5 * var(--trace-cqi,1vw)),68px); font-weight:300; line-height:1.08; }
   .direction { text-align:right; text-wrap:balance; line-height:1.3; }
-  .trend { font-size:clamp(16px,4.8cqi,24px); font-weight:500; letter-spacing:-.02em; }
+  .trend { font-size:clamp(16px,calc(4.8 * var(--trace-cqi,1vw)),24px); font-weight:500; letter-spacing:-.02em; }
   .band { font-size:15px; margin-top:4px; color:var(--secondary-text-color); }
   .problem, .elevated { color:var(--trace-high); }
   .elevated { font-weight:500; }
-  @container (min-width:640px) {
-    header { gap:24px; }
-    .direction { text-align:left; border-left:1px solid var(--trace-rule); padding-left:24px; }
-  }
+  ha-card.wide header { gap:24px; }
+  ha-card.wide .direction { text-align:left; border-left:1px solid var(--trace-rule); padding-left:24px; }
   nav {
     gap:2px; justify-content:space-between; margin-top:12px; padding:3px;
     border-radius:11px; border:1px solid var(--trace-rule);
@@ -79,7 +77,7 @@ function chartTemplate({ controls, legend, details = '' }) {
   .history { font-size:18px; line-height:1.4; margin-top:12px; }
   .basis { margin:4px 0 0; }
   .empty { padding-bottom:16px; }
-  .comparison { font-size:clamp(19px,5cqi,24px); font-weight:500; letter-spacing:-.02em; }
+  .comparison { font-size:clamp(19px,calc(5 * var(--trace-cqi,1vw)),24px); font-weight:500; letter-spacing:-.02em; }
   .plot { position:relative; margin-top:16px; }
 
   input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; pointer-events:none; }
@@ -125,32 +123,28 @@ function chartTemplate({ controls, legend, details = '' }) {
   td { white-space:nowrap; }
   p { margin:8px 0; }
   [hidden], .key [hidden] { display:none; }
-  @container (max-width:540px) {
-    ha-card { padding:20px 16px 4px; }
-    header { gap:12px; }
-    button { padding:0 4px; font-size:13px; }
-    .band { font-size:14px; }
-    .key { font-size:12px; margin-top:8px; }
-    svg { height:152px; }
-    .plot { margin-top:12px; }
-    .trend { font-size:16px; }
-    nav { gap:2px; }
-    details { margin-top:4px; }
-  }
-  @container (max-width:350px) {
-    ha-card { padding:16px 12px 4px; }
-    nav { gap:0; }
-    button { font-size:12px; }
-    header { gap:8px; }
-    .reading { font-size:40px; }
-    .trend { font-size:15px; }
-    .burn-key { gap:12px; }
-    .burn-key span { gap:4px; font-size:12px; }
-    .burn-key b { font-size:14px; }
-    .burn-key span::before { width:12px; }
-    .context, table, thead th { font-size:12px; }
-    svg { height:144px; }
-  }
+  ha-card.compact { padding:20px 16px 4px; }
+  ha-card.compact header { gap:12px; }
+  ha-card.compact button { padding:0 4px; font-size:13px; }
+  ha-card.compact .band { font-size:14px; }
+  ha-card.compact .key { font-size:12px; margin-top:8px; }
+  ha-card.compact svg { height:152px; }
+  ha-card.compact .plot { margin-top:12px; }
+  ha-card.compact .trend { font-size:16px; }
+  ha-card.compact nav { gap:2px; }
+  ha-card.compact details { margin-top:4px; }
+  ha-card.narrow { padding:16px 12px 4px; }
+  ha-card.narrow nav { gap:0; }
+  ha-card.narrow button { font-size:12px; }
+  ha-card.narrow header { gap:8px; }
+  ha-card.narrow .reading { font-size:40px; }
+  ha-card.narrow .trend { font-size:15px; }
+  ha-card.narrow .burn-key { gap:12px; }
+  ha-card.narrow .burn-key span { gap:4px; font-size:12px; }
+  ha-card.narrow .burn-key b { font-size:14px; }
+  ha-card.narrow .burn-key span::before { width:12px; }
+  ha-card.narrow .context, ha-card.narrow table, ha-card.narrow thead th { font-size:12px; }
+  ha-card.narrow svg { height:144px; }
 </style>
 <style class="surface"></style>
 <ha-card>
@@ -282,6 +276,33 @@ function svgNode(parent, name, props, label) {
   return el;
 }
 
+// Update text in place so WebKit never sees an element emptied during a live refresh.
+function setText(el, value) {
+  const text = value == null ? '' : String(value);
+
+  if (el.firstChild?.nodeType === 3 && el.childNodes.length === 1) {
+    if (el.firstChild.data !== text) el.firstChild.data = text;
+
+    return;
+  }
+
+  if (el.textContent !== text) el.textContent = text;
+}
+
+function setAttr(el, name, value) {
+  const next = String(value);
+
+  if (el.getAttribute(name) !== next) el.setAttribute(name, next);
+}
+
+function setHidden(el, hidden) {
+  if (el.hidden !== hidden) el.hidden = hidden;
+}
+
+function setStyle(el, prop, value) {
+  if (el.style[prop] !== value) el.style[prop] = value;
+}
+
 class StoveChart extends HTMLElement {
   generation = 0;
 
@@ -296,7 +317,15 @@ class StoveChart extends HTMLElement {
       if (this.details.open && this.chart) this.showDetails();
     };
 
-    this.observer = new ResizeObserver(() => this.schedule());
+    this.observer = new ResizeObserver(() => {
+      const resized = this.syncSize();
+      const svgWidth = this.svg.clientWidth;
+
+      if (resized || svgWidth !== this.lastSvgWidth || !this.plotKey) {
+        this.lastSvgWidth = svgWidth;
+        this.schedule();
+      }
+    });
 
     this.svg.onpointermove = this.svg.onpointerdown = e => {
       if (!this.chart) return;
@@ -338,6 +367,8 @@ class StoveChart extends HTMLElement {
     this.config = config;
     this.$('.surface').textContent = config.surface ?? '';
     this.inspectTime = null;
+    this.plotKey = null;
+    this.plotRefs = null;
     this.resetData();
     this.resume();
   }
@@ -346,8 +377,23 @@ class StoveChart extends HTMLElement {
     return 7;
   }
 
+  syncSize() {
+    const width = this.getBoundingClientRect().width;
+
+    if (!width || Math.abs(width - (this.lastWidth ?? 0)) < 0.5) return false;
+    this.lastWidth = width;
+    this.style.setProperty('--trace-cqi', (width / 100).toFixed(2) + 'px');
+    const card = this.$('ha-card');
+    card.classList.toggle('wide', width >= 640);
+    card.classList.toggle('compact', width <= 540);
+    card.classList.toggle('narrow', width <= 350);
+
+    return true;
+  }
+
   connectedCallback() {
-    this.observer.observe(this.svg);
+    this.syncSize();
+    this.observer.observe(this);
     document.addEventListener('visibilitychange', this.resume);
     this.resume();
   }
@@ -447,11 +493,11 @@ class StoveChart extends HTMLElement {
     metrics.forEach(([label, value], i) => {
       const row = list.children[i];
 
-      row.firstElementChild.textContent = label;
-      row.lastElementChild.textContent = value;
+      setText(row.firstElementChild, label);
+      setText(row.lastElementChild, value);
     });
-    explanation.hidden = !note;
-    explanation.textContent = note ?? '';
+    setHidden(explanation, !note);
+    setText(explanation, note ?? '');
   }
 
   showChart(chart, key) {
@@ -466,24 +512,33 @@ class StoveChart extends HTMLElement {
     this.$('ha-card').classList.toggle('empty', !metrics.length && !busy);
     const title = this.$('.history');
     title.classList.toggle('comparison', Boolean(typical));
-    title.textContent = !points.length && message ? message : chart.headline ?? '';
-    title.hidden = !typical && !title.textContent;
+    const titleText = !points.length && message ? message : chart.headline ?? '';
+    setText(title, titleText);
+    setHidden(title, !typical && !titleText);
     const basis = this.$('.basis');
-    basis.textContent = chart.basis ?? '';
-    basis.hidden = !typical && (!chart.basis || Boolean(message));
-    this.details.hidden = !metrics.length || (!points.length && !this.isLive);
+    const basisText = chart.basis ?? '';
+    setText(basis, basisText);
+    setHidden(basis, !typical && (!basisText || Boolean(message)));
+    setHidden(this.details, !metrics.length || (!points.length && !this.isLive));
 
     if (this.details.open && !this.details.hidden) this.showDetails();
 
     const status = this.$('.status');
-    status.textContent = points.length ? message : '';
-    status.hidden = !status.textContent;
-    this.cursor.hidden = !points.length;
-    this.$('.plot').hidden = !points.length && !busy;
+    const statusText = points.length ? message : '';
+    setText(status, statusText);
+    setHidden(status, !statusText);
+    setHidden(this.cursor, !points.length);
+    setHidden(this.$('.plot'), !points.length && !busy);
 
     if (!points.length) {
-      this.svg.replaceChildren();
-      this.$('.context').textContent = chart.context ?? '';
+      if (this.plotLayer) {
+        this.plotLayer.remove();
+        this.plotLayer = null;
+      }
+
+      this.plotKey = null;
+      this.plotRefs = null;
+      setText(this.$('.context'), chart.context ?? '');
 
       return;
     }
@@ -498,6 +553,7 @@ class StoveChart extends HTMLElement {
     const width = this.svg.clientWidth - 48;
 
     if (width < 50) return;
+    this.lastSvgWidth = this.svg.clientWidth;
     const height = this.svg.clientHeight - 32;
     const step = unit === '°C' ? 100 : 200;
     let ceiling = high;
@@ -515,8 +571,16 @@ class StoveChart extends HTMLElement {
     const y = value => Math.round(8 + height * (ceiling - value) / (ceiling - bottom));
     Object.assign(chart, { width, x, y });
 
-    const fragment = document.createDocumentFragment();
-    const add = (tag, attrs, label) => svgNode(fragment, tag, attrs, label);
+    const nodes = [];
+    const parts = [width, height, ceiling, typical ? 1 : 0, maxima?.length ? 1 : 0];
+
+    const add = (tag, attrs, label) => {
+      nodes.push([tag, attrs, label]);
+      parts.push(tag, label ?? '');
+
+      for (const value of Object.values(attrs)) parts.push(value);
+    };
+
     const bandTop = Math.max(8, y(target[1]));
     const bandBottom = Math.min(8 + height, y(target[0]));
 
@@ -559,7 +623,7 @@ class StoveChart extends HTMLElement {
       const label = typical ? (i === 0 ? 'Start' : duration(time - start))
         : i === steps ? 'Now' : this.minutes === 10080 ? weekday.format(time) : timeLabel(time);
 
-      add('text', { x: x(time), y: height + 28, 'text-anchor': i === 0 ? 'start' : i === steps ? 'end' : 'middle' }, label);
+      add('text', { x: Math.round(x(time) * 2) / 2, y: height + 28, 'text-anchor': i === 0 ? 'start' : i === steps ? 'end' : 'middle' }, label);
     }
 
     if (compare) add('path', { d: pathFor(typical, x, y, BUCKET), class: 'typical' });
@@ -570,24 +634,41 @@ class StoveChart extends HTMLElement {
 
     if (live && last?.value != null) {
       const marker = chart.phases?.at(-1) === 'Cooling down' ? 'marker cooling' : 'marker';
-      add('circle', { cx: x(last.time), cy: y(last.value), r: 5, class: marker });
+      add('circle', { cx: Math.round(x(last.time) * 2) / 2, cy: y(last.value), r: 5, class: marker });
     }
 
-    chart.line = add('line', { y1: 8, y2: height + 8, class: 'cursor' });
+    const sig = parts.join('\0');
 
-    if (typical) {
-      chart.usualDot = add('circle', { r: 5, class: 'marker peer' });
-      chart.selectedDot = add('circle', { r: 5, class: 'marker' });
-    } else {
-      if (maxima?.length) chart.peakDot = add('circle', { r: 4, class: 'marker peer', visibility: 'hidden' });
-      chart.scrubDot = add('circle', { r: 5, class: 'marker', visibility: 'hidden' });
+    if (sig !== this.plotKey || !this.plotRefs) {
+      const layer = document.createElementNS(SVG, 'g');
+
+      for (const [tag, attrs, label] of nodes) svgNode(layer, tag, attrs, label);
+
+      const refs = { line: svgNode(layer, 'line', { y1: 8, y2: height + 8, class: 'cursor' }) };
+
+      if (typical) {
+        refs.usualDot = svgNode(layer, 'circle', { r: 5, class: 'marker peer' });
+        refs.selectedDot = svgNode(layer, 'circle', { r: 5, class: 'marker' });
+      } else {
+        if (maxima?.length) refs.peakDot = svgNode(layer, 'circle', { r: 4, class: 'marker peer', visibility: 'hidden' });
+        refs.scrubDot = svgNode(layer, 'circle', { r: 5, class: 'marker', visibility: 'hidden' });
+      }
+
+      // Append before removing the old layer so the SVG is never emptied in WebKit.
+      this.svg.append(layer);
+      this.plotLayer?.remove();
+      this.plotLayer = layer;
+      this.plotKey = sig;
+      this.plotRefs = refs;
     }
 
-    this.svg.replaceChildren(fragment);
-    this.svg.setAttribute('aria-label', typical
+    Object.assign(chart, this.plotRefs);
+    setAttr(this.svg, 'aria-label', typical
       ? 'Five-minute flue averages since burn start' + (compare ? ', compared with earlier burns' : '')
       : 'Flue temperature in ' + unit + ', shaded range ' + target.join(' to ') + ', dashed limit ' + high);
-    this.cursor.max = points.length - 1;
+    const max = String(points.length - 1);
+
+    if (this.cursor.max !== max) this.cursor.max = max;
     this.inspect();
   }
 
@@ -602,10 +683,18 @@ class StoveChart extends HTMLElement {
 
     while (inspecting && index > 0 && this.inspectTime < (points[index - 1].time + points[index].time) / 2) index--;
     const p = points[index];
-    this.cursor.value = index;
-    line.setAttribute('visibility', inspecting || typical ? 'visible' : 'hidden');
-    line.setAttribute('x1', x(p.time));
-    line.setAttribute('x2', x(p.time));
+    const value = String(index);
+
+    if (this.cursor.value !== value) this.cursor.value = value;
+    const visible = inspecting || typical;
+    setAttr(line, 'visibility', visible ? 'visible' : 'hidden');
+
+    if (visible) {
+      const cx = x(p.time);
+      setAttr(line, 'x1', cx);
+      setAttr(line, 'x2', cx);
+    }
+
     this.describe(index, inspecting);
   }
 }
@@ -613,6 +702,9 @@ class StoveChart extends HTMLElement {
 class StoveTrace extends StoveChart {
   minutes = 60;
   live = [];
+  visible = true;
+  dirty = false;
+  dirtyPlot = false;
 
   constructor() {
     super(traceTemplate);
@@ -629,6 +721,46 @@ class StoveTrace extends StoveChart {
         this.refresh();
       };
     }
+
+    this.viewport = new IntersectionObserver(entries => {
+      const visible = entries.at(-1).isIntersecting;
+
+      if (visible === this.visible) return;
+      this.visible = visible;
+
+      if (visible && this.dirty) {
+        const plot = this.dirtyPlot;
+        this.dirty = false;
+        this.dirtyPlot = false;
+        this.schedule(plot);
+      }
+    });
+  }
+
+  connectedCallback() {
+    this.visible = true;
+    super.connectedCallback();
+    this.viewport.observe(this);
+  }
+
+  disconnectedCallback() {
+    this.viewport.disconnect();
+    this.dirty = false;
+    this.dirtyPlot = false;
+    super.disconnectedCallback();
+  }
+
+  schedule(plot = true) {
+    if (!this.visible) {
+      if (!this.active) return;
+      this.dirty = true;
+
+      if (plot) this.dirtyPlot = true;
+
+      return;
+    }
+
+    super.schedule(plot);
   }
 
   resetData() {
@@ -732,17 +864,21 @@ class StoveTrace extends StoveChart {
     const value = currentReading(this.lastState, this.ha.connected !== false, now, this.config);
     const { band, number, problem, recent, age, unit } = value;
     const trend = this.$('.trend');
+    const bandEl = this.$('.band');
     const name = (recent && phase) || band?.label || '';
     const heading = problem || (recent ? trendText(summary, unit) : 'Last change ' + duration(age) + ' ago');
-    this.$('.reading').style.color = name === 'Cooling down' ? 'var(--trace-cooling)'
+
+    const color = name === 'Cooling down' ? 'var(--trace-cooling)'
       : recent && phase ? 'var(--trace-ink)' : band?.color || 'var(--secondary-text-color)';
-    this.$('.current').textContent = number ?? '—';
-    this.$('.unit').textContent = temperatureSuffix(unit) ?? '';
-    trend.textContent = heading;
+
+    setStyle(this.$('.reading'), 'color', color);
+    setText(this.$('.current'), number ?? '—');
+    setText(this.$('.unit'), temperatureSuffix(unit) ?? '');
+    setText(trend, heading);
     trend.classList.toggle('problem', Boolean(problem));
-    this.$('.band').textContent = name;
-    this.$('.band').hidden = !name;
-    this.$('.band').classList.toggle('elevated', !problem && Number(this.lastState.state) >= this.config.high);
+    setText(bandEl, name);
+    setHidden(bandEl, !name);
+    bandEl.classList.toggle('elevated', !problem && Number(this.lastState.state) >= this.config.high);
 
     return value;
   }
@@ -823,12 +959,12 @@ class StoveTrace extends StoveChart {
     }
 
     for (const button of this.shadowRoot.querySelectorAll('button')) {
-      button.setAttribute('aria-pressed', Number(button.dataset.minutes) === this.minutes);
+      setAttr(button, 'aria-pressed', Number(button.dataset.minutes) === this.minutes);
     }
 
-    this.$('.stats-key').hidden = !points.length || !maxima?.length;
-    this.$('.max').hidden = !maxima?.length;
-    this.$('.mean').textContent = 'Hourly mean';
+    setHidden(this.$('.stats-key'), !points.length || !maxima?.length);
+    setHidden(this.$('.max'), !maxima?.length);
+    setText(this.$('.mean'), 'Hourly mean');
     this.showChart(chart, this.isLive ? 60 : this.minutes);
   }
 
@@ -847,29 +983,29 @@ class StoveTrace extends StoveChart {
 
     if (chart.scrubDot) {
       const show = inspecting && p.value !== null;
-      chart.scrubDot.setAttribute('visibility', show ? 'visible' : 'hidden');
+      setAttr(chart.scrubDot, 'visibility', show ? 'visible' : 'hidden');
 
       if (show) {
         chart.scrubDot.classList.toggle('cooling', chart.phases?.[index] === 'Cooling down');
-        chart.scrubDot.setAttribute('cx', chart.x(p.time));
-        chart.scrubDot.setAttribute('cy', chart.y(p.value));
+        setAttr(chart.scrubDot, 'cx', chart.x(p.time));
+        setAttr(chart.scrubDot, 'cy', chart.y(p.value));
       }
     }
 
     if (chart.peakDot) {
       const showPeak = inspecting && peak != null;
-      chart.peakDot.setAttribute('visibility', showPeak ? 'visible' : 'hidden');
+      setAttr(chart.peakDot, 'visibility', showPeak ? 'visible' : 'hidden');
 
       if (showPeak) {
-        chart.peakDot.setAttribute('cx', chart.x(p.time));
-        chart.peakDot.setAttribute('cy', chart.y(peak));
+        setAttr(chart.peakDot, 'cx', chart.x(p.time));
+        setAttr(chart.peakDot, 'cy', chart.y(peak));
       }
     }
 
     const output = this.$('output');
     output.classList.toggle('inspecting', inspecting);
-    this.cursor.setAttribute('aria-valuetext', label);
-    output.textContent = inspecting ? label : chart.context;
+    setAttr(this.cursor, 'aria-valuetext', label);
+    setText(output, inspecting ? label : chart.context);
   }
 }
 
@@ -1061,22 +1197,22 @@ class StoveBurns extends StoveChart {
     const basis = usual ? duration(elapsed) + ' in · Compared with ' + count + ' earlier burns'
       : 'A comparison needs 3 earlier burns this long.';
 
-    this.$('.history').textContent = headline ?? when;
-    this.$('.basis').textContent = basis;
-    this.$('.burn-key b').textContent = selected;
-    this.$('.baseline b').textContent = usual ?? '—';
-    this.$('output').textContent = interval;
+    setText(this.$('.history'), headline ?? when);
+    setText(this.$('.basis'), basis);
+    setText(this.$('.burn-key b'), selected);
+    setText(this.$('.baseline b'), usual ?? '—');
+    setText(this.$('output'), interval);
     const cx = x(points[index].time);
-    selectedDot.setAttribute('cx', cx);
-    selectedDot.setAttribute('cy', y(points[index].value));
-    usualDot.setAttribute('visibility', usual ? 'visible' : 'hidden');
+    setAttr(selectedDot, 'cx', cx);
+    setAttr(selectedDot, 'cy', y(points[index].value));
+    setAttr(usualDot, 'visibility', usual ? 'visible' : 'hidden');
 
     if (usual) {
-      usualDot.setAttribute('cx', cx);
-      usualDot.setAttribute('cy', y(typical[index].value));
+      setAttr(usualDot, 'cx', cx);
+      setAttr(usualDot, 'cy', y(typical[index].value));
     }
 
-    this.cursor.setAttribute('aria-valuetext', [headline, basis, 'This burn ' + selected,
+    setAttr(this.cursor, 'aria-valuetext', [headline, basis, 'This burn ' + selected,
       usual && 'Usual ' + usual, interval].filter(Boolean).join('. '));
   }
 }
