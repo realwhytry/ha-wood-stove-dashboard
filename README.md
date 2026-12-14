@@ -18,20 +18,7 @@ A dark-glass Home Assistant dashboard view, companion HA package, and ESPHome th
 - **Room temperatures** sit beside the chart or directly below it on a phone. Open **Humidity** for the humidity readings you’ve configured.
 - **6 hr**, **24 hr** and **7 days** load five-minute and hourly statistics on demand on the same vertical scale. **6 hr** and **24 hr** extend up to now with the live probe reading, and the headline keeps updating while you look back.
 - **Hot burn today** tracks time above your configured threshold. Open **Recent burn days** to see recorded days. The example target is 35 minutes at or above 750°F.
-- **Burns** compares one fire with earlier fires at the same time after burn start. [How to read Burns](#how-to-read-burns).
 - **What the numbers mean** highlights the current band. **The probe** shows signal strength and uptime.
-
-## How to read Burns
-
-The **Burns** card loads as you scroll past **Hot burn today**. Choose a **Burn start**, then tap or drag along the orange line. At 30 minutes in, you’re comparing minutes 25–30 of that fire with minutes 25–30 of earlier fires. Changing the selected burn leaves the live chart and its time range alone.
-
-<img src="docs/burns.png" width="360" alt="Simulated example after one hour. This burn averaged 652°F over the last five minutes. The usual temperature was 612°F, a difference of 40°F.">
-
-- **This burn** is the orange line. Each point is the average flue temperature for five minutes.
-- **Usual** is the dashed line. It shows the median of those same five minutes in earlier burns from the past week. The count changes as shorter burns end. The line stops when fewer than three earlier burns have readings.
-- **Details** shows the recorded duration, peak and time to the lower edge of your target range. With room sensors it also shows the time to a one-degree rise and changes after one and two hours. Other heat sources can affect those readings.
-
-The start time is approximate. The chart looks for two hot five-minute intervals after a recorded cooler interval. Dips shorter than 30 minutes stay in the same burn. The comparison uses completed intervals, so the latest point can lag behind the live reading.
 
 ---
 
@@ -242,9 +229,9 @@ With a C++17 compiler installed, `python3 tests/check-probe.py` also replays the
 ```text
 config.json                      # Single source of truth for entities, bands, hot-burn targets, optional rooms
 dashboard/wood-stove-view.yaml   # Generated Home Assistant Sections view
-dashboard/stove-trace.js         # Live chart and separate Burns card
+dashboard/stove-trace.js         # Live flue chart and history controls
 dashboard/stove-panels.js        # Room temperatures, humidity and hot-burn progress
-dashboard/stove-data.js          # Time windows, burn comparisons and room response
+dashboard/stove-data.js          # Temperature history and time windows
 packages/wood_stove.yaml         # Generated HA package (helpers, statistics, automations)
 esphome/wood-stove.yaml                 # Wemos D1 mini (ESP8266) + MAX6675 ESPHome probe config
 esphome/wood-stove-esp32c3.yaml         # ESP32-C3 + MAX6675 ESPHome probe config

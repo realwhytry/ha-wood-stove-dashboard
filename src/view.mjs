@@ -1,7 +1,7 @@
 // Builds the complete Home Assistant Sections view for the wood stove from config.json.
 import { background } from './backdrop.mjs';
 import { full, label, note } from './glass.mjs';
-import { dailyProgress, roomTemperatures, stoveCharts } from './stove-cards.mjs';
+import { dailyProgress, roomTemperatures, stoveTrace } from './stove-cards.mjs';
 import { ladder } from './ladder.mjs';
 import { readout } from './readout.mjs';
 
@@ -11,8 +11,8 @@ export const buildView = (config) => {
   const burn = bands.slice(1, 5).map((band, i) => ({ ...band, from: bands[i].below }));
   const tooHot = bands[5];
   const hot = dailyProgress(entities.hotBurnToday, entities.burnDays, config.hotBurn, unit);
-  const { trace, burns } = stoveCharts({
-    entity: entities.flue, unit, flue, rooms, burnAbove: config.hotBurn.burnAbove,
+  const trace = stoveTrace({
+    entity: entities.flue, unit, flue,
     hour: { High: entities.flueHighLastHour, Average: entities.flueAverageLastHour, Low: entities.flueLowLastHour },
   });
 
@@ -70,7 +70,7 @@ export const buildView = (config) => {
 
   if (footnote) reference.push(note(footnote));
   if (heat) sections.push({ cards: [heat] });
-  sections.push({ column_span: heat ? 2 : 1, cards: [hot, burns, ...reference] });
+  sections.push({ column_span: heat ? 2 : 1, cards: [hot, ...reference] });
   sections.push({ cards: [label('The probe'), probe] });
 
   return {
