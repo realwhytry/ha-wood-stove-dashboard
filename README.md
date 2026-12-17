@@ -11,7 +11,24 @@ A dark-glass Home Assistant dashboard view, companion HA package, and ESPHome th
 
 ![The current flue temperature and trend beside room temperatures](docs/monitor.png)
 
-[See the phone layout](docs/monitor-phone.png). Both examples use simulated temperatures. Room sensors are optional. The starter view works with a flue probe alone.
+[See the phone layout](docs/monitor-phone.png). Room sensors are optional—the starter view works with a flue probe alone.
+
+### Live burn details (`1 hr` view)
+
+![The 1 hr flue chart with the Details dropdown open showing per-minute rate and hourly summary](docs/details.png)
+
+Opening **Details** on the **1 hr** tab gives you live burn-management metrics without cluttering the main view:
+
+- **Rate over 2 min (`°/min`)** — Shows how fast the flue is climbing or cooling right after a reload or air-control adjustment. A steep positive rate approaching the top of the sweet spot tells you to throttle air down before overshooting `900°`; a gentle negative rate like `-2.5°/min` at `781°` confirms an air cut took hold and the fire is settling cleanly without stalling.
+- **Target range & Peak** — Keeps your target band (`550–750°`) next to the hour's highest reading and exact timestamp (`878° at 8:23 PM`) so you know how hot the burn peaked even if you stepped away.
+- **Time observed & Last change** — Confirms continuous sensor coverage (`1h`) and shows the exact timestamp of the latest pushed reading to the second, making stalled probes or Wi-Fi drops obvious immediately.
+- **Average & Low · last hour** *(plus **High · last hour** when it differs from the live trace peak)* — Time-weighted hourly stats from the companion HA package, showing how steady the burn has been across the full hour.
+
+### Daily hot-burn tracker
+
+![Hot burn today showing 38 min target met and recent burn days](docs/hot-burn.png)
+
+**Hot burn today** tracks cumulative minutes at or above your threshold (`750°F` by default) to help dry out creosote. Once you pass the 35-minute target it switches to **Target met** while continuing to count total qualifying minutes. Expanding **Recent burn days** compares up to 7 actual burn days on a shared scale with a vertical marker at the 35-minute target, skipping cold days and dying overnight coals.
 
 ## What's included
 
