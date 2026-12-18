@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BUCKET, MINUTE, fluePhases, dailyMinutes, priorHeat } from '../dashboard/stove-data.js';
+import { BUCKET, MINUTE, fluePhases, dailyMinutes, priorHeat, traceCooling } from '../dashboard/stove-data.js';
 
 // Keep the reference thresholds independent of the installer's config.json.
 const trace = { unit: '°F', bands: [{ below: 100 }, { below: 400 }], target: [550, 750] };
@@ -75,4 +75,54 @@ test('metric trends compare temperature differences in Celsius', () => {
   const label = value => fluePhases(samples([...flat(120), value, value, value]), metric).at(-1);
   assert.equal(label(117.3), null);
   assert.equal(label(117.2), 'Cooling down');
+});
+
+test('slow steady cooldowns below 5° per 10 min still register as cooling, while plateaus clear', () => {
+  const slowCool = Array.from({ length: 40 }, (_, i) => ({ time: i * MINUTE, value: 230 - i * 0.35 }));
+  assert.equal(fluePhases(slowCool, trace).at(-1), 'Cooling down');
+
+  const plateau = [
+    ...Array.from({ length: 15 }, (_, i) => ({ time: i * MINUTE, value: 230 - i * 0.7 })),
+    ...Array.from({ length: 16 }, (_, i) => ({ time: (15 + i) * MINUTE, value: 219.5 })),
+  ];
+
+  assert.equal(fluePhases(plateau, trace).at(-1), null);
+});
+
+test('traceCooling colours slow cooldowns continuously and switches at exact peaks and troughs', () => {
+  const buckets = values => values.map((value, i) => ({ time: i * BUCKET, value }));
+
+  const slowTail = buckets(Array.from({ length: 48 }, (_, i) => 240 - i * 2));
+  assert.equal(traceCooling(slowTail, trace, BUCKET).every(Boolean), true);
+
+  const burn = buckets([150, 350, 600, 560, 450, 310, 365, 340, 312, 420, 780]);
+  assert.deepEqual(
+    traceCooling(burn, trace, BUCKET),
+    [false, false, false, true, true, true, false, true, true, false, false],
+  );
+
+  const cruise = buckets([500, 675, 663, 685, 676, 681, 695]);
+  assert.deepEqual(traceCooling(cruise, trace, BUCKET), cruise.map(() => false));
+
+  const toCold = buckets([120, 108, 99, 92, 85, 78]);
+  assert.equal(traceCooling(toCold, trace, BUCKET).every(Boolean), true);
+
+  assert.deepEqual(traceCooling(burn, trace, 60 * MINUTE), burn.map(() => false));
+});
+
+test('traceCooling respects outages, gaps and Celsius thresholds', () => {
+  const withGap = [
+    { time: 0, value: 200 },
+    { time: BUCKET, value: 400 },
+    { time: 2 * BUCKET, value: null },
+    { time: 3 * BUCKET, value: 500 },
+    { time: 4 * BUCKET, value: 440 },
+    { time: 5 * BUCKET, value: 380 },
+  ];
+
+  assert.deepEqual(traceCooling(withGap, trace, BUCKET), [false, false, false, true, true, true]);
+
+  const celsius = { ...trace, unit: '°C' };
+  const gentleC = [100, 99, 98, 97, 96].map((value, i) => ({ time: i * BUCKET, value }));
+  assert.equal(traceCooling(gentleC, celsius, BUCKET).every(Boolean), true);
 });

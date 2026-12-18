@@ -1,6 +1,6 @@
 // Independent live and burn history cards share one interactive plot.
-import './stove-panels.js?v=11';
-import { BUCKET, MAX_GAP, MINUTE, PHASE_HISTORY, aggregateTrace, burnReading, burnSessions, compareBurn, currentReading, fluePhases, mergeReadings, priorHeat, reading, roomResponse, summarize, temperatureSuffix, trendText } from './stove-data.js?v=11';
+import './stove-panels.js?v=12';
+import { BUCKET, MAX_GAP, MINUTE, PHASE_HISTORY, aggregateTrace, burnReading, burnSessions, compareBurn, currentReading, fluePhases, mergeReadings, priorHeat, reading, roomResponse, summarize, temperatureSuffix, traceCooling, trendText } from './stove-data.js?v=12';
 
 const HOUR = 60 * MINUTE;
 
@@ -245,22 +245,26 @@ function pathFor(points, x, y, gap) {
   return path;
 }
 
-// Keep strokes continuous at color changes. pathFor still breaks at outages
-// and preserves the extrema in each pixel column.
+// Keep strokes continuous at color changes without bridging outages.
+// pathFor still breaks at gaps and preserves the extrema in each pixel column.
 function drawSeries(add, chart) {
-  const { points, x, y, phases } = chart;
+  const { points, x, y, cooling: coolingFlags } = chart;
   const gap = chart.gap ?? (chart.typical ? BUCKET : MAX_GAP);
   let start = 0;
-  let cooling = phases?.[0] === 'Cooling down';
+  let cooling = Boolean(coolingFlags?.[0]);
 
   for (let i = 1; i <= points.length; i++) {
-    const next = phases?.[i] === 'Cooling down';
+    const next = Boolean(coolingFlags?.[i]);
 
     if (i < points.length && next === cooling) continue;
 
     const segment = points.slice(start, i);
     add('path', { d: pathFor(segment, x, y, gap), class: cooling ? 'series cooling' : 'series' });
-    start = i - 1;
+
+    const connected = i < points.length && points[i - 1].value !== null && points[i].value !== null &&
+      points[i].time - points[i - 1].time <= gap;
+
+    start = connected ? i - 1 : i;
     cooling = next;
   }
 }
@@ -633,7 +637,7 @@ class StoveChart extends HTMLElement {
     const last = points.at(-1);
 
     if (live && last?.value != null) {
-      const marker = chart.phases?.at(-1) === 'Cooling down' ? 'marker cooling' : 'marker';
+      const marker = chart.cooling?.at(-1) ? 'marker cooling' : 'marker';
       add('circle', { cx: Math.round(x(last.time) * 2) / 2, cy: y(last.value), r: 5, class: marker });
     }
 
@@ -883,7 +887,7 @@ class StoveTrace extends StoveChart {
     return value;
   }
 
-  liveChart(start, end, summary, value, phases) {
+  liveChart(start, end, summary, value, cooling) {
     const points = this.live.filter(p => p.time >= start && p.time <= end);
     const { rate, inRange, observed, peak } = summary;
     const { hour, target } = this.config;
@@ -908,8 +912,8 @@ class StoveTrace extends StoveChart {
 
     return {
       points, start, end, live: value.recent, metrics,
-      phases: phases.slice(phases.length - points.length),
-      note: 'Blue shows cooling over ten minutes. The two-minute reading above responds faster.',
+      cooling: cooling.slice(cooling.length - points.length),
+      note: 'Blue shows cooling on the trace. The two-minute reading above responds faster.',
       context: observed ? duration(inRange) + ' in range' : 'No measured interval',
     };
   }
@@ -951,11 +955,14 @@ class StoveTrace extends StoveChart {
 
     if (!draw) return;
 
-    const chart = this.isLive ? this.liveChart(start, end, summary, current, phases) : this.longChart(end, current);
+    const chart = this.isLive
+      ? this.liveChart(start, end, summary, current, traceCooling(this.live, this.config, MAX_GAP))
+      : this.longChart(end, current);
+
     const { points, maxima } = chart;
 
     if (!this.isLive && chart.gap === BUCKET) {
-      chart.phases = fluePhases(points, this.config, BUCKET);
+      chart.cooling = traceCooling(points, this.config, BUCKET);
     }
 
     for (const button of this.shadowRoot.querySelectorAll('button')) {
@@ -986,7 +993,7 @@ class StoveTrace extends StoveChart {
       setAttr(chart.scrubDot, 'visibility', show ? 'visible' : 'hidden');
 
       if (show) {
-        chart.scrubDot.classList.toggle('cooling', chart.phases?.[index] === 'Cooling down');
+        chart.scrubDot.classList.toggle('cooling', Boolean(chart.cooling?.[index]));
         setAttr(chart.scrubDot, 'cx', chart.x(p.time));
         setAttr(chart.scrubDot, 'cy', chart.y(p.value));
       }

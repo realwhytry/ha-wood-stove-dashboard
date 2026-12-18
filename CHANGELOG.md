@@ -1,5 +1,11 @@
 # Release notes
 
+## December 18, 2026 · Accurate cooling trace across slow cooldowns and turns
+
+- **Cooling stays blue all the way down.** The 1-hour, 6-hour and 24-hour traces now segment cooling legs directly from confirmed peaks to troughs using hysteresis (`max(5°F, 4% of extremum)`, scaled for °C) instead of reusing the lagged ten-minute rate threshold. Slow coal-bed cooldowns below 5° per ten minutes no longer turn orange, color changes land right on the peaks and troughs instead of 10–15 minutes late, and cooling stays continuous above the target range and below 100°.
+- **Slow cooldowns register in the live label.** The live phase detector now falls back to a 30-minute window when a steady cooldown drifts slower than 5° per ten minutes, while clearing back to the temperature band on a flat plateau.
+- **Updating an existing installation:** Copy `stove-data.js`, `stove-panels.js` and `stove-trace.js` into `/config/www/`, update the existing resource to `/local/stove-trace.js?v=12`, and reload the browser.
+
 ## December 13, 2026 · Faster flue readings and a simpler dashboard
 
 A short temperature swing could come and go between the old 15-second readings. The updated ESPHome examples check the flue every **350 milliseconds**. When a reading crosses a temperature band, the probe sends it on that sample, even if the next reading crosses right back.

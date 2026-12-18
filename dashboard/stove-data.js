@@ -307,9 +307,108 @@ export function dailyMinutes(hours, target) {
 
 const PHASE_WINDOW = 10 * MINUTE;
 
+const SLOW_PHASE_WINDOW = 30 * MINUTE;
+
 const PHASE_HOLD = 2 * MINUTE;
 
 export const PHASE_HISTORY = PHASE_WINDOW + PHASE_HOLD;
+
+const coolingThreshold = (value, unit) => {
+  const base = unit === '°C' ? 5 / 1.8 : 5;
+
+  return Math.max(base, Math.max(0, value) * 0.04);
+};
+
+// Segment each contiguous trace into warming vs cooling legs using peak/trough
+// hysteresis so plotted lines change colour at the actual turns with zero lag
+// and stay blue through slow coal-bed cooldowns.
+export function traceCooling(points, config, gap = MAX_GAP) {
+  const cooling = points.map(() => false);
+
+  if (gap > BUCKET) return cooling;
+
+  const unit = config?.unit;
+  let runStart = 0;
+
+  while (runStart < points.length) {
+    if (points[runStart].value == null) {
+      runStart++;
+      continue;
+    }
+
+    let runEnd = runStart + 1;
+
+    while (
+      runEnd < points.length &&
+      points[runEnd].value != null &&
+      points[runEnd].time - points[runEnd - 1].time <= gap
+    ) {
+      runEnd++;
+    }
+
+    let dir = 0;
+    let lowVal = points[runStart].value;
+    let highVal = lowVal;
+    let extIdx = runStart;
+    let extVal = lowVal;
+    let segStart = runStart;
+    const legs = [];
+
+    for (let i = runStart + 1; i < runEnd; i++) {
+      const value = points[i].value;
+
+      if (dir === 0) {
+        if (value < lowVal) lowVal = value;
+
+        if (value > highVal) highVal = value;
+
+        if (value - lowVal >= coolingThreshold(lowVal, unit)) {
+          dir = 1;
+          extIdx = i;
+          extVal = value;
+        } else if (highVal - value >= coolingThreshold(highVal, unit)) {
+          dir = -1;
+          extIdx = i;
+          extVal = value;
+        }
+      } else if (dir === 1) {
+        if (value >= extVal) {
+          extIdx = i;
+          extVal = value;
+        } else if (extVal - value >= coolingThreshold(extVal, unit)) {
+          legs.push({ from: segStart, to: extIdx, dir: 1 });
+          segStart = extIdx;
+          dir = -1;
+          extIdx = i;
+          extVal = value;
+        }
+      } else if (value <= extVal) {
+        extIdx = i;
+        extVal = value;
+      } else if (value - extVal >= coolingThreshold(extVal, unit)) {
+        legs.push({ from: segStart, to: extIdx, dir: -1 });
+        segStart = extIdx;
+        dir = 1;
+        extIdx = i;
+        extVal = value;
+      }
+    }
+
+    if (dir !== 0) legs.push({ from: segStart, to: runEnd - 1, dir });
+
+    for (const leg of legs) {
+      if (leg.dir !== -1) continue;
+
+      for (let k = leg.from + 1; k <= leg.to; k++) cooling[k] = true;
+
+      if (leg.from === runStart) cooling[runStart] = true;
+    }
+
+    runStart = runEnd;
+  }
+
+  return cooling;
+}
 
 // Use older five-minute statistics only to distinguish a cold start from a
 // rebound. If the earlier state is unknown, say "Warming up" without guessing.
@@ -358,6 +457,7 @@ function phaseReadings(points) {
 
 // Evaluate both ends of the moving window. With irregular Recorder samples the
 // delta can change as an old reading expires, even when no new value arrives.
+// Fall back to a 30-minute window when a slow cooldown drifts below 5°/10 min.
 export function fluePhases(points, config, gap = MAX_GAP, heated = null) {
   const phases = points.map(() => null);
 
@@ -367,13 +467,20 @@ export function fluePhases(points, config, gap = MAX_GAP, heated = null) {
   const cold = config.bands[0].below;
   const warm = config.bands[1].below;
   const threshold = config.unit === '°C' ? 5 / 1.8 : 5;
+  const drift = config.unit === '°C' ? 1 / 1.8 : 1;
   let anchor = 0;
+  let slowAnchor = 0;
   let direction = 0;
   let pending = 0;
   let since = 0;
 
-  function assess(time, delta) {
-    const next = Math.abs(delta) >= threshold ? Math.sign(delta) : 0;
+  function assess(time, delta, slowDelta) {
+    let next = Math.abs(delta) >= threshold ? Math.sign(delta) : 0;
+
+    if (!next && slowDelta !== null && Math.abs(slowDelta) >= threshold &&
+        Math.abs(delta) >= drift && Math.sign(delta) === Math.sign(slowDelta)) {
+      next = Math.sign(slowDelta);
+    }
 
     if (next !== pending) {
       pending = next;
@@ -383,12 +490,20 @@ export function fluePhases(points, config, gap = MAX_GAP, heated = null) {
     if (time - since >= PHASE_HOLD) direction = next;
   }
 
+  function slowDeltaAt(evalTime, currentIndex, currentMean) {
+    const slowBoundary = evalTime - SLOW_PHASE_WINDOW;
+
+    while (slowAnchor < currentIndex && points[slowAnchor + 1].time <= slowBoundary) slowAnchor++;
+
+    return points[slowAnchor].time <= slowBoundary ? currentMean - means[slowAnchor] : null;
+  }
+
   for (let i = 0; i < points.length; i++) {
     const { time, value } = points[i];
     const previous = points[i - 1];
 
     if (value == null || (previous && time - previous.time > gap)) {
-      anchor = value == null ? i + 1 : i;
+      anchor = slowAnchor = value == null ? i + 1 : i;
       heated = null;
       direction = pending = 0;
 
@@ -406,11 +521,13 @@ export function fluePhases(points, config, gap = MAX_GAP, heated = null) {
       anchor++;
 
       if (points[anchor].time < boundary) {
-        assess(points[anchor].time + PHASE_WINDOW, means[i - 1] - means[anchor]);
+        const evalTime = points[anchor].time + PHASE_WINDOW;
+
+        assess(evalTime, means[i - 1] - means[anchor], slowDeltaAt(evalTime, i - 1, means[i - 1]));
       }
     }
 
-    assess(time, means[i] - means[anchor]);
+    assess(time, means[i] - means[anchor], slowDeltaAt(time, i, means[i]));
 
     // The numeric bands always take priority when cold, in range or high.
     if (value < cold || value >= config.target[0]) continue;

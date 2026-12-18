@@ -1,5 +1,5 @@
 // Push-only room readings and daily progress. No Recorder queries or device commands.
-import { dailyMinutes, temperatureSuffix } from './stove-data.js?v=11';
+import { dailyMinutes, temperatureSuffix } from './stove-data.js?v=12';
 
 const base = document.createElement('template');
 
