@@ -1,0 +1,235 @@
+# Wood Stove Companion Package (Home Assistant)
+# Generated from config.json by `npm run build`. Edit config.json and re-run to customize.
+#
+# Temperatures are in °C.
+#
+# Install:
+#   1. Enable packages in configuration.yaml under homeassistant:
+#        packages: !include_dir_named packages
+#   2. Copy this file to config/packages/wood_stove.yaml and restart Home Assistant.
+#
+# Note: Uses HA 2024.10+ automation syntax (triggers/conditions/actions).
+#
+input_text:
+  wood_stove_burn_days:
+    name: Wood stove burn days
+    icon: 'mdi:fire'
+    min: 0
+    max: 255
+    mode: text
+input_datetime:
+  wood_stove_last_hot_burn:
+    name: Wood stove last hot burn
+    icon: 'mdi:fire'
+    has_date: true
+    has_time: true
+counter:
+  wood_stove_hot_burns:
+    name: Wood stove hot burns
+    icon: 'mdi:fire'
+    initial: 0
+    step: 1
+    restore: true
+template:
+  - binary_sensor:
+      - name: Wood stove hot burn range
+        unique_id: wood_stove_hot_burn_range
+        device_class: heat
+        state: '{{ states(''sensor.wood_stove_flue_temperature'') | float(0) >= 400 }}'
+  - binary_sensor:
+      - name: Wood stove over fire
+        unique_id: wood_stove_over_fire
+        device_class: problem
+        state: '{% set t = states(''sensor.wood_stove_flue_temperature'') %}{% if is_number(t) %}{{ t | float >= 480 or (this.state == ''on'' and t | float >= 470) }}{% else %}{{ this.state == ''on'' }}{% endif %}'
+  - binary_sensor:
+      - name: Wood stove flue not reporting
+        unique_id: wood_stove_flue_not_reporting
+        device_class: problem
+        state: '{{ not is_number(states(''sensor.wood_stove_flue_temperature'')) }}'
+  - triggers:
+      - trigger: state
+        entity_id: sensor.wood_stove_flue_temperature
+        to: null
+    binary_sensor:
+      - name: Wood stove fire at last reading
+        unique_id: wood_stove_fire_at_last_reading
+        device_class: heat
+        state: '{% set t = states(''sensor.wood_stove_flue_temperature'') %}{% if is_number(t) %}{{ t | float >= 200 or (this.state == ''on'' and t | float >= 172) }}{% else %}{{ this.state == ''on'' }}{% endif %}'
+sensor:
+  - platform: statistics
+    name: Wood stove flue high last hour
+    unique_id: wood_stove_flue_high_last_hour
+    entity_id: sensor.wood_stove_flue_temperature
+    state_characteristic: value_max
+    max_age:
+      hours: 1
+    keep_last_sample: true
+    precision: 0
+  - platform: statistics
+    name: Wood stove flue average last hour
+    unique_id: wood_stove_flue_average_last_hour
+    entity_id: sensor.wood_stove_flue_temperature
+    state_characteristic: average_linear
+    max_age:
+      hours: 1
+    keep_last_sample: true
+    precision: 0
+  - platform: statistics
+    name: Wood stove flue low last hour
+    unique_id: wood_stove_flue_low_last_hour
+    entity_id: sensor.wood_stove_flue_temperature
+    state_characteristic: value_min
+    max_age:
+      hours: 1
+    keep_last_sample: true
+    precision: 0
+  - platform: history_stats
+    name: Wood stove hot burn today
+    unique_id: wood_stove_hot_burn_today
+    entity_id: binary_sensor.wood_stove_hot_burn_range
+    state: 'on'
+    type: time
+    start: '{{ today_at() }}'
+    end: '{{ now() }}'
+automation:
+  - id: wood_stove_count_hot_burn
+    alias: 'Wood stove: count a hot burn'
+    description: Counts a hot burn once the flue has spent 35 minutes (0.5833 h) at or above 400°C in a calendar day.
+    mode: queued
+    triggers:
+      - trigger: state
+        entity_id: sensor.wood_stove_hot_burn_today
+    conditions:
+      - condition: template
+        value_template: '{% set seen = trigger.to_state if trigger.to_state is defined else none %}{% if seen is none or not (seen.state | is_number) %}false{% else %}{% set last = states(''input_datetime.wood_stove_last_hot_burn'') %}{{ seen.state | float >= 0.5833 and (last[:10] != as_local(seen.last_updated).strftime(''%Y-%m-%d'') or last[11:] == ''00:00:00'') }}{% endif %}'
+    actions:
+      - action: counter.increment
+        target:
+          entity_id: counter.wood_stove_hot_burns
+      - action: input_datetime.set_datetime
+        target:
+          entity_id: input_datetime.wood_stove_last_hot_burn
+        data:
+          timestamp: '{{ trigger.to_state.last_updated.timestamp() }}'
+  - id: wood_stove_log_burn_days
+    alias: 'Wood stove: log burn days'
+    description: 'Logs each day the stove burns (cold start > 50°C, warm reload > 200°C, active midday fire > 175°C, or hot-burn progress > 0) into input_text.wood_stove_burn_days as YYYY-MM-DD:<hot_minutes>, keeping the last 14 burn days.'
+    mode: queued
+    triggers:
+      - id: cold_start
+        trigger: numeric_state
+        entity_id: sensor.wood_stove_flue_temperature
+        above: 50
+        for:
+          minutes: 1
+      - id: warm_reload
+        trigger: numeric_state
+        entity_id: sensor.wood_stove_flue_temperature
+        above: 200
+        for:
+          minutes: 1
+      - id: progress
+        trigger: state
+        entity_id: sensor.wood_stove_hot_burn_today
+      - id: midday
+        trigger: time
+        at: '12:00:00'
+    conditions:
+      - condition: template
+        value_template: '{% set before = trigger.from_state.state if trigger.from_state is defined and trigger.from_state is not none else none %}{{ (trigger.id == ''cold_start'' and (before | is_number and before | float <= 50)) or (trigger.id == ''warm_reload'' and (before | is_number and before | float <= 200)) or (trigger.id == ''progress'' and states(''sensor.wood_stove_hot_burn_today'') | float(0) > 0) or (trigger.id == ''midday'' and states(''sensor.wood_stove_flue_temperature'') | float(0) > 175) }}'
+    actions:
+      - action: input_text.set_value
+        target:
+          entity_id: input_text.wood_stove_burn_days
+        data:
+          value: |-
+            {%- set raw = states('input_text.wood_stove_burn_days') -%}
+            {%- set today = now().strftime('%Y-%m-%d') -%}
+            {%- set hot = states['sensor.wood_stove_hot_burn_today'] -%}
+            {%- set cur = ((hot.state | float(0) * 60) | int) if hot is not none and as_local(hot.last_updated).date() == now().date() else 0 -%}
+            {%- set ns = namespace(items=[], found=false) -%}
+            {%- for part in (raw.split(',') if raw and raw not in ['unknown', 'unavailable'] else []) -%}
+              {%- set kv = part.split(':') -%}
+              {%- if kv | length == 2 -%}
+                {%- if kv[0] == today -%}
+                  {%- set ns.items = ns.items + [today ~ ':' ~ ([kv[1] | int(0), cur] | max)] -%}
+                  {%- set ns.found = true -%}
+                {%- else -%}
+                  {%- set ns.items = ns.items + [part] -%}
+                {%- endif -%}
+              {%- endif -%}
+            {%- endfor -%}
+            {%- if not ns.found -%}
+              {%- set ns.items = ns.items + [today ~ ':' ~ cur] -%}
+            {%- endif -%}
+            {{- (ns.items | sort)[-14:] | join(',') -}}
+  - id: wood_stove_over_fire_alert
+    alias: 'Wood stove: over-fire alert'
+    description: 'Sends a phone alert once the flue has been at or above 480°C for 1 minute, once until it falls below 470°C.'
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - id: sustained
+        trigger: state
+        entity_id: binary_sensor.wood_stove_over_fire
+        to: 'on'
+        for:
+          minutes: 1
+      - id: restart
+        trigger: homeassistant
+        event: start
+    conditions:
+      - condition: template
+        value_template: '{{ is_state(''binary_sensor.wood_stove_over_fire'', ''on'') }}'
+    actions:
+      - if:
+          - condition: template
+            value_template: '{{ trigger.id | default('''') == ''restart'' }}'
+        then:
+          - wait_template: '{{ not is_state(''binary_sensor.wood_stove_over_fire'', ''on'') }}'
+            timeout:
+              minutes: 1
+            continue_on_timeout: true
+          - if:
+              - condition: template
+                value_template: '{{ not is_state(''binary_sensor.wood_stove_over_fire'', ''on'') }}'
+            then:
+              - stop: The flue cooled before the alert was due
+      - action: persistent_notification.create
+        data:
+          notification_id: wood_stove_over_fire
+          title: Wood stove is too hot
+          message: '{% set t = states(''sensor.wood_stove_flue_temperature'') %}{% if is_number(t) %}The flue is at {{ t | float | round(0) | int }}°C.{% else %}The flue was over 480°C and the reading has stopped.{% endif %} Turn the air down.'
+  - id: wood_stove_probe_lost_alert
+    alias: 'Wood stove: probe lost alert'
+    description: Sends a phone alert when the flue sensor was at or above 200°C and then stops reporting for 3 minutes or repeats one value for 10 minutes.
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - id: dropout
+        trigger: state
+        entity_id: binary_sensor.wood_stove_flue_not_reporting
+        to: 'on'
+        for:
+          minutes: 3
+      - id: frozen
+        trigger: state
+        entity_id: sensor.wood_stove_flue_temperature
+        to: null
+        for:
+          minutes: 10
+      - id: restart
+        trigger: homeassistant
+        event: start
+    actions:
+      - wait_template: '{{ trigger.id != ''restart'' or is_number(states(''sensor.wood_stove_flue_temperature'')) or not is_state(''binary_sensor.wood_stove_fire_at_last_reading'', ''on'') }}'
+        timeout:
+          minutes: 3
+        continue_on_timeout: true
+      - condition: template
+        value_template: '{{ is_state(''binary_sensor.wood_stove_fire_at_last_reading'', ''on'') and (is_number(states(''sensor.wood_stove_flue_temperature'')) if trigger.id == ''frozen'' else not is_number(states(''sensor.wood_stove_flue_temperature''))) }}'
+      - action: persistent_notification.create
+        data:
+          notification_id: wood_stove_probe_lost
+          title: Wood stove probe has stopped reporting
+          message: '{% if trigger.id == ''frozen'' %}The flue reading has stayed at {{ states(''sensor.wood_stove_flue_temperature'') | float(0) | round(0) | int }}°C for 10 minutes while a fire was burning. The probe may be stuck.{% else %}The flue probe has been offline for 3 minutes and a fire was burning at the last reading.{% endif %} Check the stove and the probe.'

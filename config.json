@@ -22,46 +22,49 @@
     "burnDays": "input_text.wood_stove_burn_days"
   },
   "flue": {
-    "target": [550, 750],
-    "scaleMax": 1200,
-    "chartMax": "~1000",
+    "target": { "F": [550, 750], "C": [290, 400] },
+    "scaleMax": { "F": 1200, "C": 650 },
+    "chartMax": { "F": "~1000", "C": "~540" },
     "offlineLabel": "Sensor offline",
     "bands": [
-      { "below": 100, "label": "Cold", "color": "rgba(235,235,245,0.70)" },
-      { "below": 400, "label": "Low temperature", "color": "#8ab4ff" },
-      { "below": 550, "label": "Below target", "color": "#ffc27a" },
-      { "below": 750, "label": "Sweet spot", "color": "#ff9a3c" },
-      { "below": 900, "label": "Hot burn", "color": "#ff7a1a" },
-      { "below": 1050, "label": "Too hot", "action": "Turn the air down", "color": "#ff5a4d" },
-      { "below": 1112, "label": "Near probe limit, reading unreliable", "action": "Turn the air down", "color": "#ff5a4d" },
+      { "below": { "F": 100, "C": 40 }, "label": "Cold", "color": "rgba(235,235,245,0.70)" },
+      { "below": { "F": 400, "C": 200 }, "label": "Low temperature", "color": "#8ab4ff" },
+      { "below": { "F": 550, "C": 290 }, "label": "Below target", "color": "#ffc27a" },
+      { "below": { "F": 750, "C": 400 }, "label": "Sweet spot", "color": "#ff9a3c" },
+      { "below": { "F": 900, "C": 480 }, "label": "Hot burn", "color": "#ff7a1a" },
+      { "below": { "F": 1050, "C": 565 }, "label": "Too hot", "action": "Turn the air down", "color": "#ff5a4d" },
+      { "below": { "F": 1112, "C": 600 }, "label": "Near probe limit, reading unreliable", "action": "Turn the air down", "color": "#ff5a4d" },
       { "below": null, "label": "Probe limit reached", "action": "Turn the air down", "color": "#ff5a4d" }
     ]
   },
   "hotBurn": {
-    "from": 750,
+    "from": { "F": 750, "C": 400 },
     "minutes": 35,
-    "burnAbove": 120,
-    "reloadAbove": 400,
-    "middayAbove": 350,
+    "burnAbove": { "F": 120, "C": 50 },
+    "reloadAbove": { "F": 400, "C": 200 },
+    "middayAbove": { "F": 350, "C": 175 },
     "showDays": 7,
     "keepDays": 14,
     "barScaleMax": 45
   },
   "alerts": {
     "notify": null,
-    "overFire": { "minutes": 1, "clearBelow": 875 },
-    "probeLost": { "minutes": 3, "above": 400, "frozenMinutes": 10 }
+    "overFire": { "minutes": 1, "clearBelow": { "F": 875, "C": 470 } },
+    "probeLost": { "minutes": 3, "above": { "F": 400, "C": 200 }, "frozenMinutes": 10 }
   },
   "rooms": [],
   "roomBands": [
-    { "below": 66, "color": "#9cc4ff" },
-    { "below": 70, "color": "#c3dbff" },
-    { "below": 72, "color": "rgba(255,255,255,0.94)" },
-    { "below": 74, "color": "#ffe6c4" },
-    { "below": 77, "color": "#ffd08a" },
-    { "below": 80, "color": "#ffab66" },
+    { "below": { "F": 66, "C": 19 }, "color": "#9cc4ff" },
+    { "below": { "F": 70, "C": 21 }, "color": "#c3dbff" },
+    { "below": { "F": 72, "C": 22 }, "color": "rgba(255,255,255,0.94)" },
+    { "below": { "F": 74, "C": 23 }, "color": "#ffe6c4" },
+    { "below": { "F": 77, "C": 25 }, "color": "#ffd08a" },
+    { "below": { "F": 80, "C": 27 }, "color": "#ffab66" },
     { "below": null, "color": "#ff8a7d" }
   ],
   "thermostatHumidity": null,
-  "footnote": "A hot burn dries out creosote in the stovepipe and chimney. HearthStone asks for the stove on high for 35 to 45 minutes, once or twice a day, and gives no temperature. Stove forums put it anywhere from 600 to 700° for 15 to 20 minutes up to 800 to 900° for 30 to 45. A day counts here once the flue has spent 35 minutes at 750° or above. It does not make up for slow, smouldering fires.\n\nRanges follow [Condar's flue guidance](https://www.condar.com/Probe-Instructions-EN.html), the HearthStone Manchester 8361 manual (pages 20 and 22) and the [Hearth.com flue temperature guide](https://www.hearth.com/talk/wiki/what-is-a-safe-flue-temp-what-is-too-hot/). The probe is rated to 1112°; readings near that are unreliable."
+  "footnote": {
+    "F": "A hot burn dries out creosote in the stovepipe and chimney. HearthStone asks for the stove on high for 35 to 45 minutes, once or twice a day, and gives no temperature. Stove forums put it anywhere from 600 to 700° for 15 to 20 minutes up to 800 to 900° for 30 to 45. A day counts here once the flue has spent 35 minutes at 750° or above. It does not make up for slow, smouldering fires.\n\nRanges follow [Condar's flue guidance](https://www.condar.com/Probe-Instructions-EN.html), the HearthStone Manchester 8361 manual (pages 20 and 22) and the [Hearth.com flue temperature guide](https://www.hearth.com/talk/wiki/what-is-a-safe-flue-temp-what-is-too-hot/). The probe is rated to 1112°; readings near that are unreliable.",
+    "C": "A hot burn dries out creosote in the stovepipe and chimney. HearthStone asks for the stove on high for 35 to 45 minutes, once or twice a day, and gives no temperature. Stove forums put it anywhere from 315 to 370°C for 15 to 20 minutes up to 425 to 480°C for 30 to 45. A day counts here once the flue has spent 35 minutes at 400°C or above. It does not make up for slow, smouldering fires.\n\nRanges follow [Condar's flue guidance](https://www.condar.com/Probe-Instructions-EN.html), the HearthStone Manchester 8361 manual (pages 20 and 22) and the [Hearth.com flue temperature guide](https://www.hearth.com/talk/wiki/what-is-a-safe-flue-temp-what-is-too-hot/). The probe is rated to 600°C; readings near that are unreliable."
+  }
 }

@@ -1,5 +1,5 @@
 // Push-only room readings and daily progress. No Recorder queries or device commands.
-import { dailyMinutes, temperatureSuffix } from './stove-data.js?v=13';
+import { burnDaysEmpty, dailyMinutes, temperatureSuffix } from './stove-data.js?v=14';
 
 const base = document.createElement('template');
 
@@ -237,7 +237,7 @@ class HotBurn extends Panel {
     if (!records.length) {
       next = document.createElement('div');
       next.className = 'empty';
-      next.textContent = rawDays === '' ? 'No burn days recorded yet.' : 'Burn history unavailable';
+      next.textContent = burnDaysEmpty(rawDays) ? 'No burn days recorded yet.' : 'Burn history unavailable';
     } else {
       const entries = records.map(record => {
         const [date, saved] = record.split(':');

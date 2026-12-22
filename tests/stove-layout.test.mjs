@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { readConfig, resolveConfig } from '../src/config.mjs';
 import { buildView } from '../src/view.mjs';
 
-const config = JSON.parse(readFileSync(new URL('../config.json', import.meta.url), 'utf8'));
+const config = resolveConfig(readConfig(fileURLToPath(new URL('../config.json', import.meta.url))));
 
 for (const rooms of [[], [{ name: 'Study', entity: 'sensor.example' }]]) {
   test('Daily progress leads straight into the temperature guide with ' + rooms.length + ' rooms', () => {

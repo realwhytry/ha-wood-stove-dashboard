@@ -1,6 +1,6 @@
 // Builds the phone alerts for the HA package: over-fire and a probe that stopped reporting during a fire.
 // Every threshold comes from config.json, so the package, dashboard and alerts agree.
-const stripDomain = (entityId) => entityId.split('.').slice(1).join('.');
+import { identity } from './entity-id.mjs';
 
 // The fire sensor drops out this far below probeLost.above. It is 50°F, scaled for a °C config.
 const FIRE_RELEASE_F = 50;
@@ -28,8 +28,7 @@ const deliver = (notify, { id, title, message, phone }) => [
 const overFireSensor = ({ entities, flue, alerts }) => ({
   binary_sensor: [
     {
-      name: 'Wood stove over fire',
-      unique_id: stripDomain(entities.overFire),
+      ...identity(entities, 'overFire', 'binary_sensor'),
       device_class: 'problem',
       // Keeps its own state while the flue is unavailable. No attributes, so nothing is recorded per reading.
       state:
@@ -43,8 +42,7 @@ const overFireSensor = ({ entities, flue, alerts }) => ({
 const notReportingSensor = ({ entities }) => ({
   binary_sensor: [
     {
-      name: 'Wood stove flue not reporting',
-      unique_id: stripDomain(entities.flueNotReporting),
+      ...identity(entities, 'flueNotReporting', 'binary_sensor'),
       device_class: 'problem',
       state: `{{ not is_number(states('${entities.flue}')) }}`,
     },
@@ -56,8 +54,7 @@ const fireSensor = ({ entities, unit, alerts }) => ({
   triggers: [{ trigger: 'state', entity_id: entities.flue, to: null }],
   binary_sensor: [
     {
-      name: 'Wood stove fire at last reading',
-      unique_id: stripDomain(entities.fireAtLastReading),
+      ...identity(entities, 'fireAtLastReading', 'binary_sensor'),
       device_class: 'heat',
       state:
         `{% set t = states('${entities.flue}') %}` +

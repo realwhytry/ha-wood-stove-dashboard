@@ -93,14 +93,13 @@ automation:
   - id: wood_stove_count_hot_burn
     alias: 'Wood stove: count a hot burn'
     description: Counts a hot burn once the flue has spent 35 minutes (0.5833 h) at or above 750°F in a calendar day.
-    mode: single
+    mode: queued
     triggers:
-      - trigger: numeric_state
+      - trigger: state
         entity_id: sensor.wood_stove_hot_burn_today
-        above: 0.5833
     conditions:
       - condition: template
-        value_template: '{{ states(''input_datetime.wood_stove_last_hot_burn'')[:10] != now().strftime(''%Y-%m-%d'') }}'
+        value_template: '{% set seen = trigger.to_state if trigger.to_state is defined else none %}{% if seen is none or not (seen.state | is_number) %}false{% else %}{% set last = states(''input_datetime.wood_stove_last_hot_burn'') %}{{ seen.state | float >= 0.5833 and (last[:10] != as_local(seen.last_updated).strftime(''%Y-%m-%d'') or last[11:] == ''00:00:00'') }}{% endif %}'
     actions:
       - action: counter.increment
         target:
@@ -109,7 +108,7 @@ automation:
         target:
           entity_id: input_datetime.wood_stove_last_hot_burn
         data:
-          timestamp: '{{ now().timestamp() }}'
+          timestamp: '{{ trigger.to_state.last_updated.timestamp() }}'
   - id: wood_stove_log_burn_days
     alias: 'Wood stove: log burn days'
     description: 'Logs each day the stove burns (cold start > 120°F, warm reload > 400°F, active midday fire > 350°F, or hot-burn progress > 0) into input_text.wood_stove_burn_days as YYYY-MM-DD:<hot_minutes>, keeping the last 14 burn days.'
@@ -135,7 +134,7 @@ automation:
         at: '12:00:00'
     conditions:
       - condition: template
-        value_template: '{{ trigger.id in [''cold_start'', ''warm_reload''] or (trigger.id == ''progress'' and states(''sensor.wood_stove_hot_burn_today'') | float(0) > 0) or (trigger.id == ''midday'' and states(''sensor.wood_stove_flue_temperature'') | float(0) > 350) }}'
+        value_template: '{% set before = trigger.from_state.state if trigger.from_state is defined and trigger.from_state is not none else none %}{{ (trigger.id == ''cold_start'' and (before | is_number and before | float <= 120)) or (trigger.id == ''warm_reload'' and (before | is_number and before | float <= 400)) or (trigger.id == ''progress'' and states(''sensor.wood_stove_hot_burn_today'') | float(0) > 0) or (trigger.id == ''midday'' and states(''sensor.wood_stove_flue_temperature'') | float(0) > 350) }}'
     actions:
       - action: input_text.set_value
         target:
@@ -144,7 +143,8 @@ automation:
           value: |-
             {%- set raw = states('input_text.wood_stove_burn_days') -%}
             {%- set today = now().strftime('%Y-%m-%d') -%}
-            {%- set cur = (states('sensor.wood_stove_hot_burn_today') | float(0) * 60) | int -%}
+            {%- set hot = states['sensor.wood_stove_hot_burn_today'] -%}
+            {%- set cur = ((hot.state | float(0) * 60) | int) if hot is not none and as_local(hot.last_updated).date() == now().date() else 0 -%}
             {%- set ns = namespace(items=[], found=false) -%}
             {%- for part in (raw.split(',') if raw and raw not in ['unknown', 'unavailable'] else []) -%}
               {%- set kv = part.split(':') -%}

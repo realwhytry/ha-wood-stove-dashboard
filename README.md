@@ -1,6 +1,6 @@
 # Home Assistant Wood Stove Dashboard
 
-A dark-glass Home Assistant dashboard view, companion HA package, and ESPHome thermocouple config for tracking wood stove flue temperatures and daily creosote hot burns. Written so you can go from no smart-home setup at all to checking your stove on your phone at home or away.
+A dark-glass Home Assistant dashboard view, companion HA package, and ESPHome thermocouple config for tracking wood stove flue temperatures and daily creosote hot burns. Written so you can go from no smart-home setup at all to checking your stove on your phone at home or away. Works in °F or °C: see [Choosing °F or °C](#choosing-f-or-c).
 
 [Release notes](CHANGELOG.md) · See which flue changes reach Home Assistant immediately, why the chart changed and how to upgrade.
 
@@ -11,7 +11,7 @@ A dark-glass Home Assistant dashboard view, companion HA package, and ESPHome th
 
 ![The current flue temperature and trend beside room temperatures](docs/monitor.png)
 
-[See the phone layout](docs/monitor-phone.png). Room sensors are optional—the starter view works with a flue probe alone.
+[See the phone layout](docs/monitor-phone.png). Room sensors are optional—the starter view works with a flue probe alone. The screenshots and examples below use °F. A °C setup shows the same layout with the °C numbers in [Choosing °F or °C](#choosing-f-or-c).
 
 ### Live burn details (`1 hr` view)
 
@@ -28,7 +28,9 @@ Opening **Details** on the **1 hr** tab gives you live burn-management metrics w
 
 ![Hot burn today showing 38 min target met and recent burn days](docs/hot-burn.png)
 
-**Hot burn today** tracks cumulative minutes at or above your threshold (`750°F` by default) to help dry out creosote. Once you pass the 35-minute target it switches to **Target met** while continuing to count total qualifying minutes. Expanding **Recent burn days** compares up to 7 actual burn days on a shared scale with a vertical marker at the 35-minute target, skipping cold days and dying overnight coals.
+**Hot burn today** tracks cumulative minutes at or above your threshold (`750°F` or `400°C` by default) to help dry out creosote. Once you pass the 35-minute target it switches to **Target met** while continuing to count total qualifying minutes. Expanding **Recent burn days** compares up to 7 actual burn days on a shared scale with a vertical marker at the 35-minute target, skipping cold days and dying overnight coals.
+
+One known gap: if Home Assistant is down while the stove is hot, that downtime can be counted as hot time. Restarts are quick, but a long outage during a burn can make a day look hotter than it was.
 
 ## What's included
 
@@ -36,7 +38,7 @@ Opening **Details** on the **1 hr** tab gives you live burn-management metrics w
 - **Details** shows the rate, target, peak, time observed, last change and the last hour’s high, time-weighted average and low.
 - **Room temperatures** sit beside the chart or directly below it on a phone. Open **Humidity** for the humidity readings you’ve configured.
 - **6 hr**, **24 hr** and **7 days** load five-minute and hourly statistics on demand on the same vertical scale. **6 hr** and **24 hr** extend up to now with the live probe reading, and the headline keeps updating while you look back.
-- **Hot burn today** keeps counting minutes at or above your threshold after you reach the target. For example, **84 min · Target met** means 84 qualifying minutes across the day. Open **Recent burn days** to compare daily totals on a shared scale. The example target is 35 minutes at or above 750°F.
+- **Hot burn today** keeps counting minutes at or above your threshold after you reach the target. For example, **84 min · Target met** means 84 qualifying minutes across the day. Open **Recent burn days** to compare daily totals on a shared scale. The example target is 35 minutes at or above 750°F (400°C).
 - **What the numbers mean** highlights the current band. **The probe** shows signal strength and uptime.
 
 ---
@@ -52,11 +54,11 @@ The three ESPHome examples now sample the flue every 350 ms, down from 15 second
 
 During a burn, unchanged readings are sent about every two seconds. Home Assistant can omit duplicates. After the first reading, a 1.5-second timeout flags missing conversions. A sensor stuck on a plausible number can still pass. Probe response, network and client rendering also affect how quickly you see a change.
 
-**Why the same temperature can have two labels.** At 256° the flue might be heating up from cold or cooling down hours later. The live label compares 30-second averages ten minutes apart (falling back to 30 minutes during a slow steady drift). A change of at least 5°F (about 2.8°C) must hold for two minutes. On the 1-hour, 6-hour and 24-hour traces, blue marks cooling from each confirmed peak down to the trough using hysteresis so slow coal-bed cooldowns stay blue without lag at turns. On a rise below 400°, the default bands distinguish a cold start (previously under 100°) from warming again (previously at least 400° without going cold). When earlier history is missing the chart uses “Warming up” for a confirmed rise. The weekly view omits the colour change because hourly readings are too far apart.
+**Why the same temperature can have two labels.** At 256° the flue might be heating up from cold or cooling down hours later. The live label compares 30-second averages ten minutes apart (falling back to 30 minutes during a slow steady drift). A change of at least 5°F (about 2.8°C) must hold for two minutes. On the 1-hour, 6-hour and 24-hour traces, blue marks cooling from each confirmed peak down to the trough using hysteresis so slow coal-bed cooldowns stay blue without lag at turns. On a rise below 400° (200°C), the default bands distinguish a cold start (previously under 100°, or 40°C) from warming again (previously at least 400°, or 200°C, without going cold). When earlier history is missing the chart uses “Warming up” for a confirmed rise. The weekly view omits the colour change because hourly readings are too far apart.
 
 The live graph uses the existing Home Assistant connection after its initial history request. It leaves breaks for unavailable states and gaps longer than 90 seconds. “Steady” means the entire two-minute span stayed within less than 1°C (1.8°F). A brief spike followed by a return to the starting temperature shows as “No net change.”
 
-Use a recorded numeric temperature entity with `state_class: measurement`. Keep its units consistent with `config.json`. The dashboard reads local Home Assistant data. Files in `/config/www/` are publicly served by Home Assistant, so keep credentials and sensor IDs in your private configuration.
+Use a recorded numeric temperature entity with `state_class: measurement`. Its unit must match `unit` in `config.json`. If they differ, the dashboard header says "Sensor reports °C, dashboard expects °F" (or the reverse) instead of showing a wrong number. The dashboard reads local Home Assistant data. Files in `/config/www/` are publicly served by Home Assistant, so keep credentials and sensor IDs in your private configuration.
 
 ---
 
@@ -135,7 +137,7 @@ Home Assistant is free, open-source software that runs locally on a small always
 - **Plug and play:** [Home Assistant Green](https://www.home-assistant.io/green/) (~$99, plug into power and your router, done).
 - **Use a computer you already have:** You can run Home Assistant on an always-on desktop you use daily (in a VM or Docker), a Raspberry Pi 4/5, or any spare or cheap PC. Putting it on a dedicated Linux box you tuck away and manage remotely over Tailscale is even better since it stays up 24/7 on its own. Follow the official [Home Assistant installation guide](https://www.home-assistant.io/installation/) for your hardware.
 
-Once it boots, open `http://homeassistant.local:8123` in a browser, create your local account, and confirm your **Unit system** (`US Customary` for °F, or `Metric` for °C; see [Customizing](#customizing-thresholds-units-rooms-or-entity-ids) for metric bands).
+Once it boots, open `http://homeassistant.local:8123` in a browser, create your local account, and confirm your **Unit system** (`US Customary` for °F, or `Metric` for °C). The flue sensor follows this setting, so see [Choosing °F or °C](#choosing-f-or-c) to match the dashboard to it.
 
 ### Step 2: Flash the thermocouple probe with ESPHome (~15 min)
 
@@ -166,17 +168,17 @@ Once it boots, open `http://homeassistant.local:8123` in a browser, create your 
    homeassistant:
      packages: !include_dir_named packages
    ```
-3. Create a folder named `packages` inside `/config/`, create `packages/wood_stove.yaml`, and paste [`packages/wood_stove.yaml`](packages/wood_stove.yaml).
+3. Create a folder named `packages` inside `/config/`, create `packages/wood_stove.yaml`, and paste [`packages/wood_stove.yaml`](packages/wood_stove.yaml). *(Using °C? Paste [`celsius/wood_stove.yaml`](celsius/wood_stove.yaml) instead.)*
 4. Create `/config/www/` if needed and copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) into it. Keep all three filenames unchanged.
 5. Go to **Developer tools -> YAML -> Check configuration**. If it reports valid, restart Home Assistant.
-6. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/stove-trace.js?v=13` as a **JavaScript module**. Only the trace module needs registration. Reload the browser.
+6. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/stove-trace.js?v=14` as a **JavaScript module**. Only the trace module needs registration. Reload the browser.
 
 This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day log helper, the phone alert sensors, and the automations. *(Requires Home Assistant 2024.10+ for the `triggers`/`conditions`/`actions` automation keys.)*
 
 ### Step 5: Add the dashboard view (~2 min)
 
 1. Go to **Settings -> Dashboards -> Add dashboard** (for example, *Wood Stove*), open it, click the **pencil icon** (Edit) in the top right -> **three dots -> Raw configuration editor**.
-2. Paste [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) inside `views:` (indented by 2 spaces under `- `), click **Save**, and exit edit mode:
+2. Paste [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) (or [`celsius/wood-stove-view.yaml`](celsius/wood-stove-view.yaml) for °C) inside `views:` (indented by 2 spaces under `- `), click **Save**, and exit edit mode:
    ```yaml
    views:
      - title: Wood stove
@@ -203,8 +205,8 @@ This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day 
 
 The package sends two alerts:
 
-- **Over-fire:** the flue has been at or above 900°F for 1 minute. You get one alert until the flue falls below 875°F, so a reading that hovers around 900° does not send a new one each time.
-- **Probe lost:** a fire was burning (the flue was at or above 400°F) and then the probe stopped reporting for 3 minutes, or kept repeating the same reading for 10 minutes. A probe that drops out on a cold stove does not alert.
+- **Over-fire:** the flue has been at or above 900°F (480°C) for 1 minute. You get one alert until the flue falls below 875°F (470°C), so a reading that hovers around 900° does not send a new one each time.
+- **Probe lost:** a fire was burning (the flue was at or above 400°F, or 200°C) and then the probe stopped reporting for 3 minutes, or kept repeating the same reading for 10 minutes. A probe that drops out on a cold stove does not alert.
 
 Both always create a notification in Home Assistant (the bell in the sidebar). To get them on your phone as well:
 
@@ -214,8 +216,8 @@ Both always create a notification in Home Assistant (the bell in the sidebar). T
    ```json
    "alerts": {
      "notify": "notify.mobile_app_my_phone",
-     "overFire": { "minutes": 1, "clearBelow": 875 },
-     "probeLost": { "minutes": 3, "above": 400, "frozenMinutes": 10 }
+     "overFire": { "minutes": 1, "clearBelow": { "F": 875, "C": 470 } },
+     "probeLost": { "minutes": 3, "above": { "F": 400, "C": 200 }, "frozenMinutes": 10 }
    }
    ```
 
@@ -223,7 +225,7 @@ Both always create a notification in Home Assistant (the bell in the sidebar). T
    npm run build
    ```
 
-   The 900° alert point is the edge of the **Hot burn** band in `flue.bands`. In a Celsius config set `clearBelow` and `above` in °C too.
+   The 900°F (480°C) alert point is the edge of the **Hot burn** band in `flue.bands`.
 3. The over-fire alert is sent as a critical notification. On iPhone, allow **Critical Alerts** for the Home Assistant app (iOS **Settings → Notifications**), and it sounds even when the phone is silent or in Do Not Disturb. On Android it plays on the alarm channel, so it rings in silent or vibrate mode. The probe-lost alert is an ordinary notification. See the Home Assistant companion app docs on [critical notifications](https://companion.home-assistant.io/docs/notifications/critical-notifications) for how each platform treats them.
 4. To test it, go to **Developer tools → Actions**, choose **Automation: Trigger**, pick **Wood stove: over-fire alert** and run it. You should get the phone alert and the notification in Home Assistant right away, showing the current flue reading.
 
@@ -237,19 +239,47 @@ Phone alerts depend on Home Assistant, your Wi-Fi, your internet connection and 
 
 1. Install [card-mod](https://github.com/thomasloven/lovelace-card-mod) from HACS and use HA dark mode.
 2. Flash [`esphome/wood-stove.yaml`](esphome/wood-stove.yaml) or [`esphome/wood-stove-esp32c3.yaml`](esphome/wood-stove-esp32c3.yaml) (or point `config.json` at your existing flue sensor).
-3. Drop [`packages/wood_stove.yaml`](packages/wood_stove.yaml) into `config/packages/wood_stove.yaml` (with `packages: !include_dir_named packages`) and restart HA.
-4. Copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) to `/config/www/`. Register `/local/stove-trace.js?v=13` as a JavaScript module under **Settings → Dashboards → ⋮ → Resources**, then reload the browser.
-5. Paste [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) into a dashboard's `views:` list.
+3. Drop [`packages/wood_stove.yaml`](packages/wood_stove.yaml) into `config/packages/wood_stove.yaml` (with `packages: !include_dir_named packages`) and restart HA. For °C use [`celsius/wood_stove.yaml`](celsius/wood_stove.yaml).
+4. Copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) to `/config/www/`. Register `/local/stove-trace.js?v=14` as a JavaScript module under **Settings → Dashboards → ⋮ → Resources**, then reload the browser.
+5. Paste [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) (°C: [`celsius/wood-stove-view.yaml`](celsius/wood-stove-view.yaml)) into a dashboard's `views:` list.
 
 ---
 
-**Upgrading an existing installation** — Copy all three JavaScript files, update the existing stove resource to `/local/stove-trace.js?v=13`, replace the view and package, and reload the browser. Register the resource only once. The new statistics helpers use only a one-hour time window. The previous 1,000-sample cap can shorten the window with faster firmware. The dashboard also works at the older polling rate. Keep your board settings, credentials and entity names when updating firmware.
+**Upgrading an existing installation** — Copy all three JavaScript files, update the existing stove resource to `/local/stove-trace.js?v=14`, replace the view and package, and reload the browser. Register the resource only once. The new statistics helpers use only a one-hour time window. The previous 1,000-sample cap can shorten the window with faster firmware. The dashboard also works at the older polling rate. Keep your board settings, credentials and entity names when updating firmware.
+
+## Choosing °F or °C
+
+The dashboard, the package and the phone alerts all use one unit, set by `"unit"` in [`config.json`](config.json). Pick the unit Home Assistant shows for your flue sensor (**Developer tools → States**, search for the flue sensor and look at its unit). That follows your **Unit system** setting: `US Customary` shows °F, `Metric` shows °C.
+
+The ESPHome probe always reports °C and Home Assistant converts it for you, so the firmware needs no change for either unit.
+
+**No Node installed?** Use the ready-made °C files instead of the °F ones. They are generated from the same `config.json`:
+
+| | °F (default) | °C |
+| --- | --- | --- |
+| Dashboard view | [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) | [`celsius/wood-stove-view.yaml`](celsius/wood-stove-view.yaml) |
+| Home Assistant package | [`packages/wood_stove.yaml`](packages/wood_stove.yaml) | [`celsius/wood_stove.yaml`](celsius/wood_stove.yaml) |
+
+**Building it yourself?** Change `"unit": "°F"` to `"unit": "°C"` and run `npm run build`. Everything switches: bands, target range, hot-burn line, alert levels, room colors and the footnote.
+
+Each temperature in `config.json` can be a pair with both units, or a plain number that means "in the unit you chose":
+
+```json
+"target": { "F": [550, 750], "C": [290, 400] },
+"hotBurn": { "from": { "F": 750, "C": 400 } }
+```
+
+A plain number such as `"from": 400` is used as it is, so it must already be in the unit you chose.
+
+`footnote` can also be a pair of texts: `{ "F": "...", "C": "..." }`. The build stops with a message naming the key if `unit` is not `°F` or `°C`, if a pair has no value for your unit, or if a number looks like the wrong unit (for example `900` with `"unit": "°C"`, because the probe stops at 600 °C). If you have only plain °F numbers and want °C, either change them to °C yourself or write each as a pair.
+
+`npm run build` also refreshes the ready-made `celsius/` files whenever `"unit"` is `°F` and every temperature in `config.json` has a `"C"` value. `npm run check` fails if they are out of date.
 
 ## Customizing thresholds, units, rooms, or entity IDs
 
 Both generated YAML files are built from [`config.json`](config.json) with zero npm dependencies (Node 18+):
 
-1. Edit [`config.json`](config.json) (entity IDs, temperature bands, hot-burn minutes/threshold, phone alerts, unit, optional `rooms` list, or footnote).
+1. Edit [`config.json`](config.json) (entity IDs, temperature bands, hot-burn minutes/threshold, phone alerts, unit, optional `rooms` list, or footnote). `hotBurn.keepDays` can be 1 to 16, because the burn log is stored in a 255-character Home Assistant text helper. You can rename the entities this package creates (for example `binary_sensor.wood_stove_over_fire`). Their names follow the IDs, so use the right kind of ID (`sensor.`, `binary_sensor.`, `counter.`, `input_text.`, `input_datetime.`) with lowercase letters, digits and single underscores. Rebuild, then restart Home Assistant. Renaming an entity that already exists leaves the old one behind in **Settings → Devices & services → Entities**, where you can delete it.
 2. To turn on the optional **Room temperatures** card, populate `rooms` in `config.json`. Include the wall sensor for the thermostat’s own temperature. For humidity alone you can still use the separate `thermostatHumidity` setting.
 
 ```json
@@ -261,7 +291,7 @@ Both generated YAML files are built from [`config.json`](config.json) with zero 
 ]
 ```
 
-If you customize the bands, update the immediate-crossing list in the ESPHome filter as well. The list uses Fahrenheit even when Home Assistant displays Celsius. The generator leaves device YAML and credentials alone.
+If you customize the bands, update the immediate-crossing list in the ESPHome filter as well. The list is in °F even when Home Assistant shows °C, so convert your °C band edges to °F for it. It only speeds up the first reading after a crossing. The generator leaves device YAML and credentials alone.
 
 3. Rebuild both YAMLs so the dashboard and HA package stay in sync:
 
@@ -299,12 +329,13 @@ That gives you a baseline for testing a model on later burns. If you want a live
 ## Repo layout
 
 ```text
-config.json                      # Single source of truth for entities, bands, hot-burn targets, optional rooms
-dashboard/wood-stove-view.yaml   # Generated Home Assistant Sections view
+config.json                      # Single source of truth for entities, bands, hot-burn targets, optional rooms (°F and °C)
+dashboard/wood-stove-view.yaml   # Generated Home Assistant Sections view (the unit in config.json)
 dashboard/stove-trace.js         # Live flue chart and history controls
 dashboard/stove-panels.js        # Room temperatures, humidity and hot-burn progress
 dashboard/stove-data.js          # Temperature history and time windows
 packages/wood_stove.yaml         # Generated HA package (helpers, statistics, alerts, automations)
+celsius/                         # Ready-made °C copy of the view and the package, for people without Node
 esphome/wood-stove.yaml                 # Wemos D1 mini (ESP8266) + MAX6675 ESPHome probe config
 esphome/wood-stove-esp32c3.yaml         # ESP32-C3 + MAX6675 ESPHome probe config
 esphome/wood-stove-esp32c3-expanded.yaml # Expanded ESP32-C3 (dual MAX31855, local alarm, BLE proxy)
@@ -316,7 +347,6 @@ src/                             # Zero-dependency Node generator and verificati
 
 PRs and issues are very welcome. Especially helpful contributions:
 
-- **Metric (°C) preset / generator support**
 - **Stove and probe presets** (catalytic vs non-catalytic, internal flue probe vs surface magnet probe)
 - **ESPHome hardware variants** (MAX31855 / MAX31856 multi-probe, ESP32-S3, local OLED / buzzer alert examples)
 - **Home Assistant Blueprints** for the hot-burn counter, burn-day logger, and over-fire phone alert

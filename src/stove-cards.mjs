@@ -13,8 +13,8 @@ const limits = bands => bands.map(({ below, label, color, action }) => ({
   below: Number.isFinite(below) ? below : null, color, label: label ?? null, ...(action && { action }),
 }));
 
-export function stoveTrace({ entity, hour, flue, unit, sessionStart }) {
-  const chart = { entity, unit, target: flue.target, high: flue.bands[4].below };
+export function stoveTrace({ entity, hour, flue, unit, sessionStart, highClear }) {
+  const chart = { entity, unit, target: flue.target, high: flue.bands[4].below, highClear };
 
   const style = `--trace-cooling: ${flue.bands[1].color}; --trace-ink: ${CHART.sweetSpot}; --trace-high: ${flue.bands[5].color};` +
     ` --trace-tint: ${GLASS.activeFill}; --trace-edge: ${GLASS.edge}; --trace-ground: ${GLASS.solid};`;

@@ -1,0 +1,135 @@
+# Wood Stove Dashboard View (Home Assistant Sections View)
+# Generated from config.json by `npm run build`. Edit config.json and re-run to customize.
+#
+# Temperatures are in °C.
+#
+# Install card-mod from HACS and use HA dark mode.
+#
+# Copy stove-data.js, stove-panels.js and stove-trace.js from dashboard/ to /config/www/.
+# Register only /local/stove-trace.js?v=14 as a JavaScript module before opening the view.
+#
+# Entities expected (provided by packages/wood_stove.yaml and esphome/wood-stove.yaml):
+#   - sensor.wood_stove_flue_temperature
+#   - sensor.wood_stove_wifi_signal
+#   - sensor.wood_stove_uptime
+#   - sensor.wood_stove_flue_high_last_hour
+#   - sensor.wood_stove_flue_average_last_hour
+#   - sensor.wood_stove_flue_low_last_hour
+#   - sensor.wood_stove_hot_burn_today
+#   - input_text.wood_stove_burn_days
+#
+title: Wood stove
+path: stove
+icon: 'mdi:fireplace'
+type: sections
+max_columns: 3
+background:
+  image: 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxNjAwIiBoZWlnaHQ9IjEyMDAiIHByZXNlcnZlQXNwZWN0UmF0aW89Im5vbmUiPjxkZWZzPjxyYWRpYWxHcmFkaWVudCBpZD0iYSIgY3g9IjEyJSIgY3k9IjQlIiByPSI3MCUiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzFkMmE0NCIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzFkMmE0NCIgc3RvcC1vcGFjaXR5PSIwIi8+PC9yYWRpYWxHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9ImIiIGN4PSI4OCUiIGN5PSIzMCUiIHI9IjU1JSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjMmEyMzM4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMmEyMzM4IiBzdG9wLW9wYWNpdHk9IjAiLz48L3JhZGlhbEdyYWRpZW50PjwvZGVmcz48cmVjdCB3aWR0aD0iMTAwJSIgaGVpZ2h0PSIxMDAlIiBmaWxsPSIjMGEwYzExIi8+PHJlY3Qgd2lkdGg9IjEwMCUiIGhlaWdodD0iMTAwJSIgZmlsbD0idXJsKCNhKSIvPjxyZWN0IHdpZHRoPSIxMDAlIiBoZWlnaHQ9IjEwMCUiIGZpbGw9InVybCgjYikiLz48L3N2Zz4='
+  size: cover
+  attachment: fixed
+sections:
+  - column_span: 2
+    cards:
+      - type: 'custom:stove-trace'
+        entity: sensor.wood_stove_flue_temperature
+        unit: °C
+        target:
+          - 290
+          - 400
+        high: 480
+        highClear: 470
+        hour:
+          High: sensor.wood_stove_flue_high_last_hour
+          Average: sensor.wood_stove_flue_average_last_hour
+          Low: sensor.wood_stove_flue_low_last_hour
+        sessionStart: 50
+        offline: Sensor offline
+        bands:
+          - below: 40
+            color: 'rgba(235,235,245,0.70)'
+            label: Cold
+          - below: 200
+            color: '#8ab4ff'
+            label: Low temperature
+          - below: 290
+            color: '#ffc27a'
+            label: Below target
+          - below: 400
+            color: '#ff9a3c'
+            label: Sweet spot
+          - below: 480
+            color: '#ff7a1a'
+            label: Hot burn
+          - below: 565
+            color: '#ff5a4d'
+            label: Too hot
+            action: Turn the air down
+          - below: 600
+            color: '#ff5a4d'
+            label: 'Near probe limit, reading unreliable'
+            action: Turn the air down
+          - below: null
+            color: '#ff5a4d'
+            label: Probe limit reached
+            action: Turn the air down
+        grid_options:
+          columns: full
+        surface: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; --trace-rule: rgba(255,255,255,0.12); --trace-cooling: #8ab4ff; --trace-ink: #ff9a3c; --trace-high: #ff5a4d; --trace-tint: rgba(255,255,255,0.105); --trace-edge: rgba(255,255,255,0.16); --trace-ground: #1b1d23; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+  - column_span: 1
+    cards:
+      - type: 'custom:stove-hot-burn'
+        entity: sensor.wood_stove_hot_burn_today
+        days: input_text.wood_stove_burn_days
+        from: 400
+        minutes: 35
+        barScaleMax: 45
+        showDays: 7
+        unit: °C
+        grid_options:
+          columns: full
+        surface: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; --trace-rule: rgba(255,255,255,0.12); --progress: rgba(255,122,26,0.90); } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+      - type: heading
+        heading: What the numbers mean
+        heading_style: subtitle
+      - type: markdown
+        content: |-
+          ###### Aim for 290 to 400°C
+
+          - **Under 40°C** Cold
+          - **40 to 200°C** Low temperature
+          - **200 to 290°C** Below target
+          - **290 to 400°C** Sweet spot
+          - **400 to 480°C** Hot burn
+          - **480°C and up** Too hot, turn the air down
+        grid_options:
+          columns: full
+        card_mod:
+          style:
+            .: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none; padding: 6px 6px 8px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+            ha-markdown$: ':host, ha-markdown-element, ha-markdown-element * { cursor: default !important; -webkit-user-select: none !important; user-select: none !important; } a, a * { cursor: pointer !important; } h6 { margin: 0 0 10px 10px; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: rgba(235,235,245,0.70); } ul { list-style: none; margin: 0 !important; padding: 0 !important; } li { display: grid; grid-template-columns: 4px 6.6em 1fr; column-gap: 12px; align-items: center; padding: 9px 10px; border-radius: 12px; position: relative; font-size: 14px; font-variant-numeric: tabular-nums; color: rgba(235,235,245,0.70); transition: background-color 240ms ease; } li::before { content: ''''; height: 20px; border-radius: 2px; opacity: 0.55; background: var(--band); } li strong { font-weight: 500; color: rgba(235,235,245,0.70); } li:nth-child(1) { --band: rgba(235,235,245,0.70); } li:nth-child(2) { --band: #8ab4ff; } li:nth-child(3) { --band: #ffc27a; } li:nth-child(4) { --band: #ff9a3c; } li:nth-child(5) { --band: #ff7a1a; } li:nth-child(6) { --band: #ff5a4d; } li:nth-child({% set t = states(''sensor.wood_stove_flue_temperature'') | float(-999) %}{% if t == -999 %}0{% elif t < 40 %}1{% elif t < 200 %}2{% elif t < 290 %}3{% elif t < 400 %}4{% elif t < 480 %}5{% else %}6{% endif %}) { background: rgba(255,255,255,0.09); color: rgba(255,255,255,0.94); } li:nth-child({% set t = states(''sensor.wood_stove_flue_temperature'') | float(-999) %}{% if t == -999 %}0{% elif t < 40 %}1{% elif t < 200 %}2{% elif t < 290 %}3{% elif t < 400 %}4{% elif t < 480 %}5{% else %}6{% endif %})::before { opacity: 1; } li:nth-child({% set t = states(''sensor.wood_stove_flue_temperature'') | float(-999) %}{% if t == -999 %}0{% elif t < 40 %}1{% elif t < 200 %}2{% elif t < 290 %}3{% elif t < 400 %}4{% elif t < 480 %}5{% else %}6{% endif %}) strong { color: rgba(255,255,255,0.94); } li:nth-child({% set t = states(''sensor.wood_stove_flue_temperature'') | float(-999) %}{% if t == -999 %}0{% elif t < 40 %}1{% elif t < 200 %}2{% elif t < 290 %}3{% elif t < 400 %}4{% elif t < 480 %}5{% else %}6{% endif %})::after { content: ''''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; border: 1px solid var(--band); opacity: 0.55; } @media (prefers-reduced-motion: reduce) { li { transition: none; } }'
+  - cards:
+      - type: heading
+        heading: The probe
+        heading_style: subtitle
+      - type: markdown
+        content: |-
+          - **{% set w = states('sensor.wood_stove_wifi_signal') | float(-999) %}{{ (w | round(0) | int) ~ ' dBm' if w != -999 else '—' }}** Wi-Fi signal
+          - **{% set raw = states('sensor.wood_stove_uptime') %}{% if raw | is_number %}{% set v = raw | float %}{% set u = state_attr('sensor.wood_stove_uptime', 'unit_of_measurement') %}{% set m = (v / 60 if u == 's' else (v * 60 if u == 'h' else (v * 1440 if u == 'd' else v))) | int %}{{ m // 1440 }}d {{ m % 1440 // 60 }}h {{ m % 60 }}m{% else %}{% set dt = raw | as_datetime %}{% if dt is not none %}{% set m = [((as_timestamp(now()) - as_timestamp(dt)) / 60) | int, 0] | max %}{{ m // 1440 }}d {{ m % 1440 // 60 }}h {{ m % 60 }}m{% else %}—{% endif %}{% endif %}** Running without a restart
+        grid_options:
+          columns: full
+        card_mod:
+          style:
+            .: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; cursor: default; -webkit-user-select: none; user-select: none; padding: 8px 4px; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'
+            ha-markdown$: ':host, ha-markdown-element, ha-markdown-element * { cursor: default !important; -webkit-user-select: none !important; user-select: none !important; } a, a * { cursor: pointer !important; } ul { list-style: none; margin: 0 !important; padding: 0 !important; display: grid; grid-template-columns: repeat(2, 1fr); } li { display: flex; flex-direction: column; gap: 4px; padding: 2px 12px; font-size: 12px; line-height: 1.25; color: rgba(235,235,245,0.70); } li + li { border-left: 1px solid rgba(255,255,255,0.12); } li strong { font-size: 26px; line-height: 1.1; font-weight: 300; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: rgba(255,255,255,0.94); }'
+  - column_span: 3
+    cards:
+      - type: markdown
+        text_only: true
+        content: |-
+          A hot burn dries out creosote in the stovepipe and chimney. HearthStone asks for the stove on high for 35 to 45 minutes, once or twice a day, and gives no temperature. Stove forums put it anywhere from 315 to 370°C for 15 to 20 minutes up to 425 to 480°C for 30 to 45. A day counts here once the flue has spent 35 minutes at 400°C or above. It does not make up for slow, smouldering fires.
+
+          Ranges follow [Condar's flue guidance](https://www.condar.com/Probe-Instructions-EN.html), the HearthStone Manchester 8361 manual (pages 20 and 22) and the [Hearth.com flue temperature guide](https://www.hearth.com/talk/wiki/what-is-a-safe-flue-temp-what-is-too-hot/). The probe is rated to 600°C; readings near that are unreliable.
+        grid_options:
+          columns: full
+        card_mod:
+          style: 'ha-card { --primary-text-color: rgba(235,235,245,0.70); font-size: 13px; padding: 4px; }'

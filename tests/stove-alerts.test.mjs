@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
 import { buildAlerts } from '../src/alerts.mjs';
+import { readConfig, resolveConfig } from '../src/config.mjs';
 import { buildPackage } from '../src/package-builder.mjs';
 import { stoveTrace } from '../src/stove-cards.mjs';
 import { buildView } from '../src/view.mjs';
 
-const config = JSON.parse(readFileSync(new URL('../config.json', import.meta.url), 'utf8'));
+const config = resolveConfig(readConfig(new URL('../config.json', import.meta.url)));
 const withAlerts = (alerts = {}, extra = {}) => ({
   ...config, ...extra,
   alerts: { ...config.alerts, ...alerts, overFire: { ...config.alerts.overFire, ...alerts.overFire }, probeLost: { ...config.alerts.probeLost, ...alerts.probeLost } },
@@ -117,9 +117,31 @@ test('bands above 900 carry the advice; the trace card passes it through and omi
   const actions = config.flue.bands.map((b) => b.action);
   assert.deepEqual(actions, [undefined, undefined, undefined, undefined, undefined, 'Turn the air down', 'Turn the air down', 'Turn the air down']);
   assert.equal(config.flue.bands[5].label, 'Too hot');
-  const trace = stoveTrace({ entity: config.entities.flue, hour: {}, flue: config.flue, unit: config.unit, sessionStart: 120 });
+  const trace = stoveTrace({ entity: config.entities.flue, hour: {}, flue: config.flue, unit: config.unit, sessionStart: 120, highClear: 875 });
   assert.equal(trace.bands[5].action, 'Turn the air down');
   assert.equal('action' in trace.bands[4], false);
+});
+
+test('the trace card gets the over-fire release point next to the over-fire line', () => {
+  const card = (c) => {
+    const found = [];
+    JSON.stringify(buildView(c), (_, v) => { if (v?.type === 'custom:stove-trace') found.push(v); return v; });
+    return found[0];
+  };
+  assert.deepEqual([card(config).high, card(config).highClear], [900, 875]);
+  const celsius = resolveConfig(readConfig(new URL('../config.json', import.meta.url)), '°C');
+  assert.deepEqual([card(celsius).unit, card(celsius).high, card(celsius).highClear], ['°C', 480, 470]);
+  assert.deepEqual(Object.keys(card(config)).slice(0, 6), ['type', 'entity', 'unit', 'target', 'high', 'highClear']);
+});
+
+test('alert sensors take their names from the configured entity ids', () => {
+  const entities = { ...config.entities, overFire: 'binary_sensor.stove_too_hot', flueNotReporting: 'binary_sensor.probe_is_silent', fireAtLastReading: 'binary_sensor.fire_is_lit' };
+  const { template } = buildAlerts({ ...config, entities });
+  const sensors = template.flatMap((t) => t.binary_sensor);
+  assert.deepEqual(sensors.map((s) => [s.name, s.unique_id]), [
+    ['Stove too hot', 'stove_too_hot'], ['Probe is silent', 'probe_is_silent'], ['Fire is lit', 'fire_is_lit'],
+  ]);
+  assert.throws(() => buildAlerts({ ...config, entities: { ...entities, overFire: 'sensor.stove_too_hot' } }), /entities\.overFire must look like binary_sensor\./);
 });
 
 test('the reference ladder still reads "Too hot, turn the air down"', () => {

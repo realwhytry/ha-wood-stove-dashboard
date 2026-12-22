@@ -125,11 +125,140 @@ test('between the live window and the frozen limit the existing last-change text
 });
 
 test('normal readings keep the trend and the phase over the band label', () => {
+  const falling = { change: -41, swing: 41 };
+
   assert.deepEqual([status(500).primary, status(500).secondary], ['Up 41° in 2 min', 'Hot burn']);
-  assert.equal(status(500, { input: { phase: 'Cooling down' } }).secondary, 'Cooling down');
-  assert.equal(status(500, { input: { phase: 'Cooling down' } }).phase, 'Cooling down');
-  assert.equal(status(500, { age: 3 * MINUTE, input: { phase: 'Cooling down' } }).phase, null);
+  assert.equal(status(500, { input: { phase: 'Cooling down', summary: falling } }).secondary, 'Cooling down');
+  assert.equal(status(500, { input: { phase: 'Cooling down', summary: falling } }).phase, 'Cooling down');
+  assert.equal(status(500, { age: 3 * MINUTE, input: { phase: 'Cooling down', summary: falling } }).phase, null);
   assert.equal(status(500, { input: { summary: still } }).primary, 'Steady over 2 min');
+});
+
+test('a phase the shown 2-minute trend contradicts falls back to the band label', () => {
+  const up = { change: 41, swing: 41 };
+  const down = { change: -41, swing: 41 };
+  const quiet = { change: 1, swing: 1 };
+  const flat = { change: 0.2, swing: 30 };
+  const at = (phase, summary, extra = {}) => status(500, { input: { phase, summary, ...extra } });
+
+  for (const [phase, summary, kept] of [
+    ['Cooling down', up, false], ['Cooling down', down, true], ['Cooling down', still, true], ['Cooling down', quiet, true], ['Cooling down', flat, true],
+    ['Warming up', down, false], ['Warming again', down, false], ['Starting up', down, false],
+    ['Warming up', up, true], ['Starting up', still, true], ['Warming again', flat, true],
+  ]) {
+    const s = at(phase, summary);
+
+    assert.equal(s.phase, kept ? phase : null, phase + ' ' + JSON.stringify(summary));
+    assert.equal(s.secondary, kept ? phase : 'Hot burn');
+  }
+
+  // No trend yet: the phase is not opposed by anything.
+  assert.equal(at('Cooling down', { change: null, swing: null }).phase, 'Cooling down');
+  // The same rule in °C, where a degree of swing counts for more.
+  const metric = { ...config, unit: '°C', high: 480, bands: [{ below: 40, label: 'Cold' }, { below: 480, label: 'Hot' }, { below: null, label: 'Too hot', action: 'Turn the air down' }] };
+  const c = (phase, summary) => status(300, { input: { config: metric, phase, summary } }).phase;
+
+  assert.equal(c('Cooling down', { change: 3, swing: 3 }), null);
+  assert.equal(c('Cooling down', { change: 0.4, swing: 0.9 }), 'Cooling down');
+  assert.equal(c('Warming up', { change: -3, swing: 3 }), null);
+});
+
+test('the band label keeps its band until the reading is clearly below the edge, and rises at once', () => {
+  const shown = (value, band) => status(value, { input: { band } });
+  const hot = shown(905).band;
+
+  assert.equal(hot.label, 'Too hot');
+  // Remembered "Too hot" stays through a dip just under 900, but the red header ends there.
+  const dip = shown(899, hot);
+  assert.equal(dip.band.label, 'Too hot');
+  assert.equal(dip.tone, 'normal');
+  assert.equal(dip.secondary, 'Too hot');
+  assert.equal(dip.number, '899');
+  assert.equal(shown(897, hot).band.label, 'Hot burn');
+  assert.equal(shown(899.6, shown(905).band).number, '900');
+  assert.equal(shown(899.6).number, '<900');
+  assert.equal(shown(899.6).band.label, 'Hot burn');
+  assert.equal(shown(900, shown(890).band).band.label, 'Too hot');
+  // Outages and a wrong unit end the memory so the next reading starts fresh.
+  assert.equal(status('unavailable', { input: { band: hot } }).band, null);
+  assert.equal(status(500, { input: { band: hot }, attributes: { unit_of_measurement: '°C' } }).band, null);
+  assert.equal(status(899, { input: { connected: false, band: hot } }).band, null);
+});
+
+test('the red header holds from the limit down to highClear and then ends', () => {
+  const clear = { ...config, highClear: 875 };
+  const at = (value, over) => status(value, { input: { config: clear, over } });
+
+  assert.equal(at(899, false).tone, 'normal');
+  assert.equal(at(900, false).tone, 'over');
+  assert.equal(at(900, false).episode, true);
+  assert.equal(at(899.9, true).tone, 'over');
+  assert.equal(at(875, true).tone, 'over');
+  assert.equal(at(874.9, true).tone, 'normal');
+  assert.equal(at(874.9, true).episode, false);
+  assert.equal(at(880, false).tone, 'normal');
+  assert.equal(at(880, false).episode, false);
+
+  // A flapping reading is one episode: the same alert key throughout, so it is spoken once.
+  let over = false;
+  const keys = [899, 900, 899, 901, 876, 899.9, 900, 875, 874].map(value => {
+    const s = at(value, over);
+    over = s.episode;
+
+    return s.alert;
+  });
+
+  assert.deepEqual(keys, [null, 'over', 'over', 'over', 'over', 'over', 'over', 'over', null]);
+
+  // Inside the hold zone the action stays, and the label names the band the number is in.
+  const held = at(880, true);
+
+  assert.equal(held.primary, 'Turn the air down');
+  assert.equal(held.secondary, 'Hot burn, up 41° in 2 min');
+  assert.equal(held.number, '880');
+  assert.equal(held.announcement, 'Flue 880°. Turn the air down');
+  assert.equal(at(899.9, true).secondary, 'Hot burn, up 41° in 2 min');
+  assert.equal(at(950, true).secondary, 'Too hot, up 41° in 2 min');
+});
+
+test('without highClear the header ends at the limit, and a clear level above it is capped', () => {
+  assert.equal(status(899.9, { input: { over: true } }).tone, 'normal');
+  assert.equal(status(900, { input: { over: true } }).tone, 'over');
+  assert.equal(status(899.9, { input: { over: true, config: { ...config, highClear: 950 } } }).tone, 'normal');
+  assert.equal(status(899.9, { input: { over: true, config: { ...config, highClear: null } } }).tone, 'normal');
+  assert.equal(status(899.9, { input: { over: true, config: { ...config, highClear: 'x' } } }).tone, 'normal');
+  assert.equal(status(880, { input: { over: true, config: { ...config, high: undefined, highClear: 875 } } }).tone, 'normal');
+});
+
+test('an outage ends the red header but a hot return is red again, a cooler one is not', () => {
+  const clear = { ...config, highClear: 875 };
+  const out = status('unavailable', { input: { config: clear, over: true } });
+
+  assert.equal(out.tone, 'problem');
+  assert.equal(out.episode, true);
+  assert.equal(status(870, { input: { connected: false, config: clear, over: true } }).episode, true);
+  assert.equal(status('unavailable', { input: { config: clear, over: false } }).episode, false);
+  assert.equal(status(880, { input: { config: clear, over: out.episode } }).tone, 'over');
+  assert.equal(status(870, { input: { config: clear, over: out.episode } }).tone, 'normal');
+  assert.equal(status(870, { input: { config: clear, over: out.episode } }).episode, false);
+  // A wrong unit is not a measurement, so it does not carry an episode.
+  assert.equal(status(950, { input: { config: clear, over: true }, attributes: { unit_of_measurement: '°C' } }).episode, false);
+});
+
+test('the red header drops "waiting for 2 min of data" and shows just the label', () => {
+  const waiting = { change: null, swing: null };
+  const s = status(946, { input: { summary: waiting } });
+
+  assert.equal(s.tone, 'over');
+  assert.equal(s.secondary, 'Too hot');
+  assert.equal(s.primary, 'Turn the air down');
+  assert.equal(status(1112, { input: { summary: waiting } }).secondary, 'Probe limit reached');
+  assert.equal(status(946, { input: { summary: waiting, config: { ...config, bands: legacy } } }).secondary, '');
+  assert.equal(status(946, { age: 12 * MINUTE, input: { summary: waiting } }).secondary, 'No change for 12 min. Check the probe');
+  // The ordinary header still says it.
+  assert.equal(status(500, { input: { summary: waiting } }).primary, 'Waiting for 2 min of data');
+  // A stale reading shows its age, not the waiting text.
+  assert.equal(status(946, { age: 3 * MINUTE, input: { summary: waiting } }).secondary, 'Too hot, last change 3 min ago');
 });
 
 test('offline and lost keep the dash and fill the second line from the last good reading', () => {
@@ -174,6 +303,35 @@ test('°C configs use their own high limit and suffix', () => {
   assert.equal(at(480).tone, 'over');
   assert.equal(at(480).announcement, 'Flue 480°C. Turn the air down');
   assert.equal(at(480).secondary, 'Too hot, up 3°C in 2 min');
+});
+
+test('a full °C ladder holds its bands, clear level and offline text with °C throughout', () => {
+  const ladder = [40, 200, 290, 400, 480, 565, 600, null].map((below, i) => ({
+    below, label: ['Cold', 'Low', 'Below target', 'Sweet spot', 'Hot burn', 'Too hot', 'Near limit', 'Limit'][i], action: i >= 5 ? 'Turn the air down' : undefined,
+  }));
+
+  const metric = { unit: '°C', high: 480, highClear: 470, bands: ladder, offline: 'Sensor offline' };
+  const at = (value, extra = {}) => status(value, { input: { config: metric, summary: { change: -6, swing: 6 }, ...extra } });
+
+  assert.equal(at(289.6).number, '<290');
+  assert.equal(at(289.6).band.label, 'Below target');
+  assert.equal(at(289.6, { band: ladder[3] }).number, '290');
+  assert.equal(at(288, { band: ladder[3] }).band.label, 'Below target');
+  assert.equal(at(479.9).tone, 'normal');
+  assert.equal(at(480).tone, 'over');
+  assert.equal(at(475, { over: true }).tone, 'over');
+  assert.equal(at(470, { over: true }).tone, 'over');
+  assert.equal(at(469.9, { over: true }).tone, 'normal');
+  assert.equal(at(475, { over: true }).secondary, 'Hot burn, down 6°C in 2 min');
+  assert.equal(at(475, { over: true }).announcement, 'Flue 475°C. Turn the air down');
+  assert.equal(at(570).announcement, 'Flue 570°C. Turn the air down');
+  assert.equal(at(570).secondary, 'Near limit, down 6°C in 2 min');
+  assert.equal(at(300, { phase: 'Cooling down' }).secondary, 'Cooling down');
+  assert.equal(at(300, { phase: 'Warming up' }).secondary, 'Sweet spot');
+  assert.match(status('unavailable', { input: { config: metric, lastGood: { time: NOW, value: 301.6 } } }).secondary, /^Last 302°C at/);
+  assert.equal(status(300, { attributes: { unit_of_measurement: '°F' }, input: { config: metric } }).primary, 'Sensor reports °F, dashboard expects °C');
+  assert.equal(status(20, { age: 15 * MINUTE, input: { config: metric } }).primary, 'Steady');
+  assert.equal(status(41, { age: 15 * MINUTE, input: { config: metric } }).tone, 'frozen');
 });
 
 test('lastGood skips breaks in the trace', () => {

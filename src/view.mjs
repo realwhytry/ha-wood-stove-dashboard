@@ -16,14 +16,15 @@ export const buildView = (config) => {
   const tooHot = bands[5];
   const hot = dailyProgress(entities.hotBurnToday, entities.burnDays, config.hotBurn, unit);
   const trace = stoveTrace({
-    entity: entities.flue, unit, flue, sessionStart: config.hotBurn.burnAbove,
+    entity: entities.flue, unit, flue, sessionStart: config.hotBurn.burnAbove, highClear: config.alerts.overFire.clearBelow,
     hour: { High: entities.flueHighLastHour, Average: entities.flueAverageLastHour, Low: entities.flueLowLastHour },
   });
 
+  const deg = temperatureSuffix(unit);
   const ladderRows = [
-    { range: `Under ${burn[0].from}°`, ...bands[0] },
-    ...burn.map((band) => ({ range: `${band.from} to ${band.below}°`, ...band })),
-    { range: `${burn.at(-1).below}° and up`, ...tooHot },
+    { range: `Under ${burn[0].from}${deg}`, ...bands[0] },
+    ...burn.map((band) => ({ range: `${band.from} to ${band.below}${deg}`, ...band })),
+    { range: `${burn.at(-1).below}${deg} and up`, ...tooHot },
   ];
 
   const currentRow = (() => {
@@ -36,7 +37,7 @@ export const buildView = (config) => {
 
   const bandLadder = ladder(
     {
-      heading: `Aim for ${flue.target[0]} to ${flue.target[1]}${temperatureSuffix(unit)}`,
+      heading: `Aim for ${flue.target[0]} to ${flue.target[1]}${deg}`,
       rows: ladderRows.map((row) => ({ lead: row.range, text: rowText(row), color: row.color })),
       current: currentRow,
     },

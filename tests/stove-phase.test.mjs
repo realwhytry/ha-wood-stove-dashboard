@@ -126,3 +126,82 @@ test('traceCooling respects outages, gaps and Celsius thresholds', () => {
   const gentleC = [100, 99, 98, 97, 96].map((value, i) => ({ time: i * BUCKET, value }));
   assert.equal(traceCooling(gentleC, celsius, BUCKET).every(Boolean), true);
 });
+
+test('the first cooling leg starts at the running high, not at the start of the view', () => {
+  const buckets = values => values.map((value, i) => ({ time: i * BUCKET, value }));
+  const rise = buckets([400, 402, 404, 406, 380, 360]);
+
+  // Barely rising, then a real drop: only the drop is cooling.
+  assert.deepEqual(traceCooling(rise, trace, BUCKET), [false, false, false, false, true, true]);
+
+  const plateau = buckets([500, 501, 500, 501, 500, 460]);
+  assert.deepEqual(traceCooling(plateau, trace, BUCKET), [false, false, false, false, true, true]);
+
+  const wander = buckets([300, 304, 301, 306, 303, 305, 280]);
+  // The leg runs from the highest sample (306), through the wobble after it.
+  assert.deepEqual(traceCooling(wander, trace, BUCKET), [false, false, false, false, true, true, true]);
+
+  // Starting at the high is still cooling from the first sample.
+  assert.deepEqual(traceCooling(buckets([450, 430, 410]), trace, BUCKET), [true, true, true]);
+  // Cooling that follows a rise, and a later wobble, keep their own turning points.
+  assert.deepEqual(traceCooling(buckets([400, 402, 404, 406, 380, 360, 400, 440]), trace, BUCKET), [false, false, false, false, true, true, false, false]);
+});
+
+test('a slow dip that did not meet the threshold before a rise is never cooling', () => {
+  const buckets = values => values.map((value, i) => ({ time: i * BUCKET, value }));
+  const dip = buckets([400, 398, 396, 394, 420, 450]);
+
+  assert.deepEqual(traceCooling(dip, trace, BUCKET), [false, false, false, false, false, false]);
+  assert.deepEqual(traceCooling(buckets([400, 398, 396, 394, 420, 380]), trace, BUCKET), [false, false, false, false, false, true]);
+});
+
+test('Celsius traces start the first cooling leg at the running high with the Celsius threshold', () => {
+  const celsius = { ...trace, unit: '°C' };
+  const buckets = values => values.map((value, i) => ({ time: i * BUCKET, value }));
+
+  assert.deepEqual(traceCooling(buckets([300, 301, 302, 303, 288, 280]), celsius, BUCKET), [false, false, false, false, true, true]);
+  assert.deepEqual(traceCooling(buckets([100, 101, 102, 103, 99, 98]), celsius, BUCKET), [false, false, false, false, true, true]);
+  // Below about 70°C the 2.78°C base step rules: 2.7 is under it, 2.8 over.
+  assert.deepEqual(traceCooling(buckets([50, 50, 50, 47.3]), celsius, BUCKET), [false, false, false, false]);
+  assert.deepEqual(traceCooling(buckets([50, 50, 50, 47.2]), celsius, BUCKET), [false, false, false, true]);
+  // Above it 4% of the peak rules: 12.12°C at 303.
+  assert.deepEqual(traceCooling(buckets([300, 301, 302, 303, 291]), celsius, BUCKET), [false, false, false, false, false]);
+  assert.deepEqual(traceCooling(buckets([300, 301, 302, 303, 290.8]), celsius, BUCKET), [false, false, false, false, true]);
+});
+
+test('a reading hovering on a band edge does not flip the phase label on and off', () => {
+  const cooling = [...flat(120), ...Array.from({ length: 19 }, (_, i) => 119 - i)];
+  const run = tail => phases([...cooling, ...tail]).slice(-tail.length);
+
+  // 100 is the cold edge. Dipping a degree under it while cooling keeps the label.
+  assert.deepEqual(run([99.5, 100.5, 99.5, 100.5, 99.5]), Array(5).fill('Cooling down'));
+  // Clearly under the edge it hands over to the band label, and 100 again does not flip it back at once.
+  assert.deepEqual(run([99, 97.5]), ['Cooling down', null]);
+  assert.equal(run([97.5, 99.5, 99.9]).at(-1), null);
+  assert.equal(run([97.5, 99.5, 100.5]).at(-1), 'Cooling down');
+
+  // The target edge works the same way when it is also a band edge, as in the shipped ladders.
+  const ladder = { ...trace, bands: [{ below: 100 }, { below: 400 }, { below: 550 }, { below: 750 }, { below: null }] };
+  const hot = [...flat(580), ...Array.from({ length: 19 }, (_, i) => 579 - i * 1.5)];
+  const edge = tail => fluePhases(samples([...hot, ...tail]), ladder).slice(-tail.length);
+
+  // Coming down from above 550 the label stays the band until 548 and under.
+  assert.deepEqual(edge([551.5, 550.5, 549.5, 550.2, 549.9, 548.1]), Array(6).fill(null));
+  // Under 548 it is "Below target"; the label only goes up again once the reading reaches 550.
+  assert.deepEqual(edge([547.5, 548.9, 549.9]), Array(3).fill('Cooling down'));
+  assert.equal(edge([547.5, 548.9, 550.2]).at(-1), null);
+});
+
+test('Celsius phases use the Celsius edges for hysteresis as well as the 5/1.8 trend step', () => {
+  const metric = { unit: '°C', bands: [{ below: 40 }, { below: 200 }, { below: 290 }], target: [290, 400] };
+  const run = values => fluePhases(samples([...flat(120), ...values]), metric).at(-1);
+
+  assert.equal(run([117, 117, 117]), 'Cooling down');
+  assert.equal(run([117.3, 117.3, 117.3]), null);
+
+  const down = [...flat(60), ...Array.from({ length: 19 }, (_, i) => 59 - i * 1)];
+  const edge = tail => fluePhases(samples([...down, ...tail]), metric).slice(-tail.length);
+  // The 40°C cold edge with a 1.1°C margin.
+  assert.deepEqual(edge([39.5, 40.4, 39.4]), Array(3).fill('Cooling down'));
+  assert.equal(edge([38, 38.5]).at(-1), null);
+});

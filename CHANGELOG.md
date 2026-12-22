@@ -1,5 +1,15 @@
 # Release notes
 
+## December 22, 2026 · °C support and numbers you can trust
+
+- **°F or °C, one setting.** Set `"unit"` in `config.json` to `"°F"` or `"°C"` and rebuild. Bands, target, alerts, room colors and the footnote all follow. Ready-made °C files are in `celsius/` for anyone who does not run Node.
+- **Hot burns are counted when they should be.** The first hot burn on install day now counts, and so does one that reaches its target while Home Assistant is restarting. Each day still counts once.
+- **No more false burn days.** A probe that drops out and comes back over warm coals no longer logs a new burn day, and yesterday's minutes no longer carry over just after midnight.
+- **Renamed entities work.** You can rename the sensors this package creates in `config.json` and everything stays linked. `hotBurn.keepDays` above 16 is rejected, because the log would no longer fit.
+- **Steadier labels.** The label no longer flickers when the flue sits on the edge of a band, "Cooling down" no longer shows while the temperature is rising, and the red header stays red until the flue is below 875°.
+- **More honest charts.** The 7-day peak includes the last hour. Blue no longer covers part of a climb. If the connection drops, the chart you had stays on screen and says it is offline. A browser with the wrong clock no longer makes live readings look old.
+- **Updating an existing installation:** Copy `stove-data.js`, `stove-panels.js` and `stove-trace.js` into `/config/www/`, update the resource to `/local/stove-trace.js?v=14`, replace the view and the package, and restart Home Assistant. An existing `config.json` with plain numbers still works as it is.
+
 ## December 22, 2026 · Over-fire and lost-probe warnings
 
 - **Too hot is hard to miss.** At 900° and above the header turns red and leads with "Turn the air down". It keeps saying so above 1050°, where the probe itself becomes unreliable.

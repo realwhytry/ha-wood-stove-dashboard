@@ -73,23 +73,53 @@ export function summarize(points, start, end, [low, high]) {
 // Keep the actual unit for scale, trend thresholds and assistive labels.
 export const temperatureSuffix = unit => unit === '°F' ? '°' : unit;
 
-// A return to the starting temperature after a spike is different from
-// two quiet minutes. The display ignores excursions smaller than 1°C.
-export function trendText({ change, swing }, unit) {
-  if (change === null) return 'Waiting for 2 min of data';
+// What the header shows for the 2-minute change, as text plus a direction
+// (1 up, -1 down, 0 for steady or no net change) so other labels can agree.
+// A return to the starting temperature after a spike is different from two
+// quiet minutes. The display ignores excursions smaller than 1°C.
+export function trendShown({ change, swing }, unit) {
+  if (change === null) return { text: 'Waiting for 2 min of data', direction: 0 };
 
-  if (Math.round(swing * 100) < (unit === '°C' ? 100 : 180)) return 'Steady over 2 min';
+  if (Math.round(swing * 100) < (unit === '°C' ? 100 : 180)) return { text: 'Steady over 2 min', direction: 0 };
 
   const amount = Math.round(Math.abs(change));
 
-  if (!amount) return 'No net change in 2 min';
+  if (!amount) return { text: 'No net change in 2 min', direction: 0 };
 
-  return (change > 0 ? 'Up ' : 'Down ') + amount + temperatureSuffix(unit) + ' in 2 min';
+  return { text: (change > 0 ? 'Up ' : 'Down ') + amount + temperatureSuffix(unit) + ' in 2 min', direction: Math.sign(change) };
+}
+
+export const trendText = (summary, unit) => trendShown(summary, unit).text;
+
+// Moving up a band is immediate. Moving down needs the reading this far below
+// the edge, so a value hovering on a boundary stops flickering. Set in °F.
+export const BAND_MARGIN = 2;
+
+export function holdBand(bands, value, previous, unit, margin = BAND_MARGIN) {
+  const raw = bands.findIndex(b => b.below == null || value < b.below);
+  let at = bands.indexOf(previous);
+
+  if (raw < 0 || at <= raw) return bands[raw];
+
+  const room = margin * (unit === '°C' ? 5 / 9 : 1);
+
+  while (at > raw && value < bands[at - 1].below - room) at--;
+
+  return bands[at];
+}
+
+// The unit the sensor reports when it differs from the dashboard, else null.
+export function unitProblem(state, unit) {
+  const reported = state?.attributes?.unit_of_measurement;
+
+  return typeof reported === 'string' && reported.trim() && reported.trim() !== unit ? reported.trim() : null;
 }
 
 // Never show a number from cached history as the current measurement.
-// The band follows the unrounded reading, even just below a boundary.
-export function currentReading(state, connected, now, config) {
+// `previous` is the band shown last time; it keeps the label steady near an
+// edge. The number is always the real reading, so a value that rounds onto the
+// edge reads "<550" only while the label is still the band below it.
+export function currentReading(state, connected, now, config, previous = null) {
   const { bands = [], unit } = config;
   const point = state && reading(state);
 
@@ -97,13 +127,14 @@ export function currentReading(state, connected, now, config) {
 
   if (point?.value == null || !Number.isFinite(point.time)) return { problem: config.offline || 'Probe offline' };
 
-  const band = bands.find(b => b.below == null || point.value < b.below);
+  const trueBand = bands.find(b => b.below == null || point.value < b.below);
+  const band = holdBand(bands, point.value, previous, unit);
   const rounded = Math.round(point.value);
-  const crosses = band && band.below != null && rounded >= band.below;
+  const crosses = band === trueBand && band && band.below != null && rounded >= band.below;
   const number = crosses ? '<' + band.below : String(rounded);
 
   return {
-    number, unit, band, age: Math.max(0, now - point.time),
+    number, unit, band, trueBand, age: Math.max(0, now - point.time),
     recent: now - point.time <= MAX_GAP,
   };
 }
@@ -125,17 +156,24 @@ const clockTime = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digi
 
 const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
 
+// A phase the shown 2-minute trend contradicts is worse than none.
+// Steady and no net change do not oppose either direction.
+const opposed = (phase, direction) => direction !== 0 && (phase === 'Cooling down' ? direction > 0 : direction < 0);
+
 // Everything the flue header shows, decided in one place. `tone` is
 // 'normal' | 'frozen' | 'over' | 'problem'. `alert` names a state worth
 // announcing to a screen reader, so the card can speak once on entry.
-export function flueStatus({ state, connected, now, config, summary, phase, lastGood: last = null }) {
+// `band` and `over` are the memory from the last call (the band shown, and
+// whether a red episode is running); the result returns the memory for the next.
+export function flueStatus({ state, connected, now, config, summary, phase, lastGood: last = null, band: previous = null, over: wasOver = false }) {
   const { unit, bands = [], high } = config;
-  const current = currentReading(state, connected, now, config);
+  const current = currentReading(state, connected, now, config, previous);
   const suffix = temperatureSuffix(unit);
 
+  // An outage ends the red header but not the episode, so a hot return is red again.
   const problem = (alert, text) => ({
     tone: 'problem', alert, announcement: text, problem: text, number: null, unit: '',
-    primary: text, recent: false, band: null, phase: null,
+    primary: text, recent: false, band: null, phase: null, episode: alert !== 'unit' && wasOver,
     secondary: alert === 'unit' || !last ? '' : 'Last ' + Math.round(last.value) + suffix + ' at ' + clockTime.format(last.time),
   });
 
@@ -143,33 +181,37 @@ export function flueStatus({ state, connected, now, config, summary, phase, last
 
   if (current.problem) return problem('offline', current.problem);
 
-  const reported = state.attributes?.unit_of_measurement;
+  const reported = unitProblem(state, unit);
 
-  if (typeof reported === 'string' && reported.trim() && reported.trim() !== unit) {
-    return problem('unit', 'Sensor reports ' + reported.trim() + ', dashboard expects ' + unit);
-  }
+  if (reported) return problem('unit', 'Sensor reports ' + reported + ', dashboard expects ' + unit);
 
-  const { band, number, recent, age } = current;
+  const { band, trueBand, number, recent, age } = current;
   const value = Number(state.state);
   const quiet = age > FROZEN_AFTER && bands[0]?.below != null;
   const cold = value < bands[0]?.below;
   const frozen = quiet && !cold;
-  const shown = (recent && phase) || null;
+  const direction = recent ? trendShown(summary, unit).direction : 0;
+  const shown = recent && phase && !opposed(phase, direction) ? phase : null;
   const trend = recent ? trendText(summary, unit) : 'Last change ' + duration(age) + ' ago';
   const notice = 'No change for ' + duration(age);
-  const result = { number, unit: suffix, recent, age, band, phase: shown, problem: undefined, alert: null, announcement: null };
+  const result = { number, unit: suffix, recent, age, band, phase: shown, problem: undefined, alert: null, announcement: null, episode: false };
+  const clear = Number.isFinite(config.highClear) ? Math.min(config.highClear, high) : high;
 
-  if (Number.isFinite(high) && value >= high) {
+  if (Number.isFinite(high) && (value >= high || (wasOver && value >= clear))) {
     const limit = bands.find(b => b.below == null || high < b.below);
-    const label = band?.label ?? limit?.label ?? 'Too hot';
+    // Between the clear level and the limit the red header stays, but the label
+    // names the band the number is actually in.
+    const inBand = value >= high ? band : trueBand;
+    const label = inBand?.label ?? limit?.label ?? 'Too hot';
     // The action stays up above the probe limit. Older views have no action and
     // carry the instruction in the label, so that label is the main line, once.
-    const primary = band?.action ?? limit?.action ?? limit?.label ?? label;
-    const detail = frozen ? notice + '. Check the probe' : trend;
+    const primary = inBand?.action ?? limit?.action ?? limit?.label ?? label;
+    // Before a trend exists the label alone is enough.
+    const detail = frozen ? notice + '. Check the probe' : recent && summary.change === null ? '' : trend;
 
     return {
-      ...result, tone: 'over', alert: 'over', primary,
-      secondary: frozen || primary === label ? detail : label + ', ' + lowerFirst(detail),
+      ...result, tone: 'over', alert: 'over', primary, episode: true,
+      secondary: frozen || primary === label ? detail : detail ? label + ', ' + lowerFirst(detail) : label,
       announcement: 'Flue ' + number + suffix + '. ' + primary,
     };
   }
@@ -178,6 +220,45 @@ export function flueStatus({ state, connected, now, config, summary, phase, last
 
   return { ...result, tone: 'normal', primary: quiet ? 'Steady' : trend, secondary: shown || band?.label || '' };
 }
+
+// Browser clock minus Home Assistant clock, from states pushed while connected.
+// Each lag is "received minus last_updated": the real offset plus any delay. Keep
+// the smallest since connecting, so a slow link that delivers late readings is
+// never mistaken for a wrong clock. A state delivered on connect can be old, so
+// callers feed this only for pushes after the first one.
+export const NO_LAG = { count: 0, least: Infinity };
+
+// Below this the clocks are treated as equal.
+export const SKEW_IGNORED = 5000;
+
+export function observeLag(seen, state, received) {
+  const lag = received - Date.parse(state?.last_updated);
+
+  return Number.isFinite(lag) ? { count: seen.count + 1, least: Math.min(seen.least, lag) } : seen;
+}
+
+// Null until there are enough samples to say anything.
+export function clockOffset({ count, least }) {
+  if (count < 3) return null;
+
+  return Math.abs(least) < SKEW_IGNORED ? 0 : least;
+}
+
+// Reject if the promise has not settled in `ms`. The caller can then retry;
+// a late answer is ignored by whatever generation check the caller already has.
+export function withTimeout(promise, ms) {
+  let timer;
+
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Request timed out')), ms);
+  });
+
+  return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
+}
+
+// An input_text with no value yet is empty or `unknown`; only a missing or
+// `unavailable` helper means the history cannot be read.
+export const burnDaysEmpty = raw => raw === '' || raw === 'unknown';
 
 // Intraday plots (6 hr, 24 hr) use 5-minute means and append live readings
 // after the last completed bucket so the trace meets "Now". The week uses
@@ -202,6 +283,27 @@ export function aggregateTrace(rows, minutes, end, live = []) {
 
     if (weekly) maxima.push({ time, value });
     lastRowEnd = Math.max(lastRowEnd ?? 0, row.start + gap);
+  }
+
+  // Hours the statistics have not reported yet (Recorder lags the clock) come from
+  // live readings. They add a peak and an hourly-peak point, never a mean:
+  // a mean over part of an hour would pass as an hourly figure.
+  if (weekly && live.length) {
+    const tailStart = Math.max(start, lastRowEnd ?? start);
+    const hours = new Map();
+
+    for (const point of live) {
+      if (point.value === null || point.time < tailStart || point.time > end) continue;
+
+      if (!peak || point.value > peak.value) peak = { value: point.value, time: point.time };
+
+      const hour = Math.floor(point.time / gap) * gap;
+      hours.set(hour, Math.max(hours.get(hour) ?? -Infinity, point.value));
+    }
+
+    for (const [hour, value] of Array.from(hours).sort((a, b) => a[0] - b[0])) {
+      maxima.push({ time: Math.min(hour + gap / 2, end), value });
+    }
   }
 
   if (!weekly && live.length) {
@@ -420,6 +522,10 @@ export function traceCooling(points, config, gap = MAX_GAP) {
     let dir = 0;
     let lowVal = points[runStart].value;
     let highVal = lowVal;
+    // Before a direction is known the first leg starts at the running extreme,
+    // not the run start, so a steady or rising stretch is not painted as cooling.
+    let lowIdx = runStart;
+    let highIdx = runStart;
     let extIdx = runStart;
     let extVal = lowVal;
     let segStart = runStart;
@@ -429,16 +535,24 @@ export function traceCooling(points, config, gap = MAX_GAP) {
       const value = points[i].value;
 
       if (dir === 0) {
-        if (value < lowVal) lowVal = value;
+        if (value <= lowVal) {
+          lowVal = value;
+          lowIdx = i;
+        }
 
-        if (value > highVal) highVal = value;
+        if (value >= highVal) {
+          highVal = value;
+          highIdx = i;
+        }
 
         if (value - lowVal >= coolingThreshold(lowVal, unit)) {
           dir = 1;
+          segStart = lowIdx;
           extIdx = i;
           extVal = value;
         } else if (highVal - value >= coolingThreshold(highVal, unit)) {
           dir = -1;
+          segStart = highIdx;
           extIdx = i;
           extVal = value;
         }
@@ -535,8 +649,13 @@ export function fluePhases(points, config, gap = MAX_GAP, heated = null) {
   if (gap > BUCKET || !config.bands?.[1]) return phases;
 
   const means = phaseReadings(points);
-  const cold = config.bands[0].below;
-  const warm = config.bands[1].below;
+  const { bands, unit } = config;
+  const cold = bands[0].below;
+  const warm = bands[1].below;
+  // The band the card would show, so a reading hovering on an edge cannot
+  // flip the phase between a name and the band label.
+  let shown = null;
+  const atOrAbove = edge => (at => at > 0 && bands[at - 1].below >= edge)(bands.indexOf(shown));
   const threshold = config.unit === '°C' ? 5 / 1.8 : 5;
   const drift = config.unit === '°C' ? 1 / 1.8 : 1;
   let anchor = 0;
@@ -577,12 +696,14 @@ export function fluePhases(points, config, gap = MAX_GAP, heated = null) {
       anchor = slowAnchor = value == null ? i + 1 : i;
       heated = null;
       direction = pending = 0;
+      shown = null;
 
       if (value == null) continue;
     }
 
     if (value < cold) heated = false;
     else if (value >= warm) heated = true;
+    shown = holdBand(bands, value, shown, unit);
 
     const boundary = time - PHASE_WINDOW;
 
@@ -601,12 +722,12 @@ export function fluePhases(points, config, gap = MAX_GAP, heated = null) {
     assess(time, means[i] - means[anchor], slowDeltaAt(time, i, means[i]));
 
     // The numeric bands always take priority when cold, in range or high.
-    if (value < cold || value >= config.target[0]) continue;
+    if (shown === bands[0] || atOrAbove(config.target[0]) || value >= config.target[0]) continue;
 
     if (direction < 0) phases[i] = 'Cooling down';
 
     if (direction > 0) {
-      if (value >= warm || heated === null) phases[i] = 'Warming up';
+      if (atOrAbove(warm) || heated === null) phases[i] = 'Warming up';
       else phases[i] = heated ? 'Warming again' : 'Starting up';
     }
   }
