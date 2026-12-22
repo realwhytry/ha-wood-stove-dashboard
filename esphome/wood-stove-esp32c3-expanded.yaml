@@ -5,6 +5,9 @@
 #   - Probe 1 (Flue): MAX31855 on CS=GPIO7 (swap platform to max6675 if using MAX6675)
 #   - Probe 2 (Stove top / catalyst): MAX31855 on CS=GPIO10
 #   - Offline over-fire alarm: 3.3V piezo buzzer on GPIO1, red LED (+220 ohm resistor) on GPIO0
+#       * >= 482 C: both solid on; off at <= 470 C. A dead probe never silences it.
+#       * No finite flue reading for 10 s (incl. from boot): LED blinks and the buzzer
+#         chirps every ~4 s. If the last reading was < 200 C only the LED blinks.
 #   - Bluetooth Proxy enabled for nearby BLE room temp/humidity sensors
 #   - Optional I2C bus (SDA=GPIO6, SCL=GPIO3) ready for an SSD1306 OLED or SHT41/BME280
 
@@ -22,6 +25,9 @@ logger:
 
 api:
   batch_delay: 0ms
+  # 0s: never reboot because HA is unreachable. The default 15 min reboot loop
+  # would restart the board while the offline alarm is needed most.
+  reboot_timeout: 0s
   encryption:
     key: !secret api_encryption_key
 
@@ -32,6 +38,8 @@ ota:
 wifi:
   ssid: !secret wifi_ssid
   password: !secret wifi_password
+  # 0s: keep running (and alarming) while Wi-Fi is down instead of rebooting.
+  reboot_timeout: 0s
 
   ap:
     ssid: "Wood-Stove-Fallback"
@@ -66,26 +74,66 @@ output:
     id: overfire_led
     pin: GPIO0
 
+globals:
+  - id: alarm_latched      # over-fire latched on (hysteresis memory)
+    type: bool
+    initial_value: 'false'
+  - id: alarm_seen_ms      # millis() of the last finite flue reading (0 = boot)
+    type: uint32_t
+    initial_value: '0'
+  - id: alarm_last_c       # that reading; NaN = none since boot
+    type: float
+    initial_value: 'NAN'
+
+# The single alarm decision. Called with each flue sample, and with NaN every 50 ms
+# so a probe that stops reporting (MAX6675 publishes nothing when open) is noticed.
+script:
+  - id: alarm_step
+    mode: single
+    parameters:
+      x: float
+    then:
+      - lambda: |-
+          const uint32_t now = millis();
+          if (std::isfinite(x)) {
+            id(alarm_seen_ms) = now;
+            id(alarm_last_c) = x;
+            if (x >= 482.0f) id(alarm_latched) = true;
+            else if (x <= 470.0f) id(alarm_latched) = false;
+          }
+          // Cap the age at 10 s so a fault lasting 49.7 days cannot wrap to "fresh".
+          if (now - id(alarm_seen_ms) > 10000U) id(alarm_seen_ms) = now - 10000U;
+          const bool fault = now - id(alarm_seen_ms) >= 10000U;
+          const bool cold = id(alarm_last_c) < 200.0f;   // NaN (never read) is false, so it chirps
+          bool led = id(alarm_latched), buzzer = id(alarm_latched);
+          if (!id(alarm_latched) && fault) {
+            led = (now & 1023U) < 512U;                  // 1 Hz blink
+            buzzer = !cold && (now & 4095U) < 100U;      // ~100 ms chirp every 4.1 s
+          }
+          id(overfire_led).set_state(led);
+          id(overfire_buzzer).set_state(buzzer);
+
+interval:
+  - interval: 50ms
+    then:
+      - script.execute:
+          id: alarm_step
+          x: !lambda 'return NAN;'
+
 sensor:
-  # Probe 1: Internal flue thermocouple (MAX31855).
-  # Evaluate each raw sample, including the first after boot. Keep the
-  # existing state in the hysteresis band or on a missing measurement.
+  # Probe 1: Internal flue thermocouple (MAX31855 or MAX6675), local alarm source.
   - platform: max31855
     internal: true
     id: flue_temp
     cs_pin: GPIO7
     update_interval: 350ms
+    # Every conversion (NaN included) goes to the alarm; the interval below
+    # covers the case where the driver publishes nothing at all.
     on_value:
       then:
-        - lambda: |-
-            if (!std::isfinite(x)) return;
-            if (x >= 482.0f) {
-              id(overfire_led).turn_on();
-              id(overfire_buzzer).turn_on();
-            } else if (x <= 470.0f) {
-              id(overfire_buzzer).turn_off();
-              id(overfire_led).turn_off();
-            }
+        - script.execute:
+            id: alarm_step
+            x: !lambda 'return x;'
 
   # Alarm logic sees every conversion. Only the HA copy is rate limited.
   - platform: copy

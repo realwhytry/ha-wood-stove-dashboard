@@ -154,7 +154,7 @@
   <circle cx="720" cy="228" r="6" fill="#fbbf24" stroke="#0b0f1a" stroke-width="1.5"/>
   <circle cx="720" cy="276" r="6" fill="#f87171" stroke="#0b0f1a" stroke-width="1.5"/>
 
-  <text x="526" y="368" class="mod-sub">12-bit, 0.25°C step, 15s poll</text>
+  <text x="526" y="368" class="mod-sub">12-bit, 0.25°C step, 350 ms poll</text>
 
   <!-- ==================== THERMOCOUPLE LEADS ==================== -->
   <line x1="726" y1="228" x2="804" y2="228" stroke="#fbbf24" stroke-width="2.8"/>

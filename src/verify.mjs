@@ -40,13 +40,14 @@ parsed_pkg = yaml.safe_load(open(sys.argv[4], encoding='utf-8'))
 assert parsed_view == expected_view, 'View YAML round-trip mismatch'
 assert parsed_pkg == expected_pkg, 'Package YAML round-trip mismatch'
 
-class SecretLoader(yaml.SafeLoader): pass
-SecretLoader.add_constructor('!secret', lambda l, n: '!secret:' + l.construct_scalar(n))
-parsed_esp = yaml.load(open(sys.argv[5], encoding='utf-8'), Loader=SecretLoader)
+class EsphomeLoader(yaml.SafeLoader): pass
+for tag in ('!secret', '!lambda'):
+    EsphomeLoader.add_constructor(tag, lambda l, n: n.tag + ':' + l.construct_scalar(n))
+parsed_esp = yaml.load(open(sys.argv[5], encoding='utf-8'), Loader=EsphomeLoader)
 assert parsed_esp['esphome']['name'] == 'wood-stove', 'ESPHome config mismatch'
-parsed_esp_c3 = yaml.load(open(sys.argv[6], encoding='utf-8'), Loader=SecretLoader)
+parsed_esp_c3 = yaml.load(open(sys.argv[6], encoding='utf-8'), Loader=EsphomeLoader)
 assert parsed_esp_c3['esphome']['name'] == 'wood-stove', 'ESPHome ESP32-C3 config mismatch'
-parsed_esp_exp = yaml.load(open(sys.argv[7], encoding='utf-8'), Loader=SecretLoader)
+parsed_esp_exp = yaml.load(open(sys.argv[7], encoding='utf-8'), Loader=EsphomeLoader)
 assert parsed_esp_exp['esphome']['name'] == 'wood-stove', 'ESPHome expanded config mismatch'
 print('YAML round-trip checks passed')
 `;

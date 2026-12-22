@@ -157,8 +157,8 @@
   <line x1="716" y1="510" x2="774" y2="510" stroke="#fb923c" stroke-width="2.4"/>
   <rect x="780" y="472" width="308" height="76" rx="12" fill="#121928" stroke="#fb923c" stroke-opacity="0.45" stroke-width="1.4"/>
   <text x="798" y="498" class="mod-title">On-Device ESPHome Safety Rule</text>
-  <text x="798" y="517" class="mod-sub">on_value_range &gt; 900°F pulses buzzer</text>
-  <text x="798" y="533" class="mod-sub">and LED (use a 220 ohm LED resistor)</text>
+  <text x="798" y="517" class="mod-sub">Solid at 900°F, clear at 878°F; dead probe</text>
+  <text x="798" y="533" class="mod-sub">blinks LED + chirps (220 ohm LED resistor)</text>
 
   <!-- Footer -->
   <rect x="32" y="568" width="1056" height="46" rx="10" fill="#111827" stroke="#243047" stroke-width="1.2"/>
