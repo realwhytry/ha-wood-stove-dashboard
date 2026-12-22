@@ -1,5 +1,5 @@
 // Push-only room readings and daily progress. No Recorder queries or device commands.
-import { dailyMinutes, temperatureSuffix } from './stove-data.js?v=12';
+import { dailyMinutes, temperatureSuffix } from './stove-data.js?v=13';
 
 const base = document.createElement('template');
 
@@ -39,6 +39,12 @@ base.innerHTML = `
     .full-house .body { display:flex; flex:1; }
     .full-house td { font-size:23px; }
     .full-house details td { font-size:14px; }
+  }
+  @media (forced-colors: active) {
+    .track, .days .track { height:10px; box-sizing:border-box; border:1px solid CanvasText; background:Canvas; }
+    .track > span { background:Highlight; }
+    .days .short { opacity:1; background:GrayText; }
+    .days .track::after { background:CanvasText; }
   }
   ha-card.compact { padding:20px 16px; }
   ha-card.compact details:not([open]) { margin-bottom:-12px; }

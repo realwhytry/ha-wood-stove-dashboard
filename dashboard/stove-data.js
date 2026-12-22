@@ -108,6 +108,77 @@ export function currentReading(state, connected, now, config) {
   };
 }
 
+export const duration = ms => {
+  const minutes = Math.floor(ms / MINUTE);
+
+  if (minutes < 60) return minutes === 0 && ms > 0 ? '<1 min' : minutes + ' min';
+
+  return Math.floor(minutes / 60) + 'h' + (minutes % 60 ? ' ' + minutes % 60 + 'm' : '');
+};
+
+export const lastGood = points => points.findLast(p => p.value !== null) ?? null;
+
+// Above the coldest band a probe that never changes is a fault, not a steady fire.
+const FROZEN_AFTER = 10 * MINUTE;
+
+const clockTime = new Intl.DateTimeFormat([], { hour: 'numeric', minute: '2-digit' });
+
+const lowerFirst = text => text.charAt(0).toLowerCase() + text.slice(1);
+
+// Everything the flue header shows, decided in one place. `tone` is
+// 'normal' | 'frozen' | 'over' | 'problem'. `alert` names a state worth
+// announcing to a screen reader, so the card can speak once on entry.
+export function flueStatus({ state, connected, now, config, summary, phase, lastGood: last = null }) {
+  const { unit, bands = [], high } = config;
+  const current = currentReading(state, connected, now, config);
+  const suffix = temperatureSuffix(unit);
+
+  const problem = (alert, text) => ({
+    tone: 'problem', alert, announcement: text, problem: text, number: null, unit: '',
+    primary: text, recent: false, band: null, phase: null,
+    secondary: alert === 'unit' || !last ? '' : 'Last ' + Math.round(last.value) + suffix + ' at ' + clockTime.format(last.time),
+  });
+
+  if (!connected) return problem('lost', current.problem);
+
+  if (current.problem) return problem('offline', current.problem);
+
+  const reported = state.attributes?.unit_of_measurement;
+
+  if (typeof reported === 'string' && reported.trim() && reported.trim() !== unit) {
+    return problem('unit', 'Sensor reports ' + reported.trim() + ', dashboard expects ' + unit);
+  }
+
+  const { band, number, recent, age } = current;
+  const value = Number(state.state);
+  const quiet = age > FROZEN_AFTER && bands[0]?.below != null;
+  const cold = value < bands[0]?.below;
+  const frozen = quiet && !cold;
+  const shown = (recent && phase) || null;
+  const trend = recent ? trendText(summary, unit) : 'Last change ' + duration(age) + ' ago';
+  const notice = 'No change for ' + duration(age);
+  const result = { number, unit: suffix, recent, age, band, phase: shown, problem: undefined, alert: null, announcement: null };
+
+  if (Number.isFinite(high) && value >= high) {
+    const limit = bands.find(b => b.below == null || high < b.below);
+    const label = band?.label ?? limit?.label ?? 'Too hot';
+    // The action stays up above the probe limit. Older views have no action and
+    // carry the instruction in the label, so that label is the main line, once.
+    const primary = band?.action ?? limit?.action ?? limit?.label ?? label;
+    const detail = frozen ? notice + '. Check the probe' : trend;
+
+    return {
+      ...result, tone: 'over', alert: 'over', primary,
+      secondary: frozen || primary === label ? detail : label + ', ' + lowerFirst(detail),
+      announcement: 'Flue ' + number + suffix + '. ' + primary,
+    };
+  }
+
+  if (frozen) return { ...result, tone: 'frozen', primary: notice, secondary: 'Check the probe' };
+
+  return { ...result, tone: 'normal', primary: quiet ? 'Steady' : trend, secondary: shown || band?.label || '' };
+}
+
 // Intraday plots (6 hr, 24 hr) use 5-minute means and append live readings
 // after the last completed bucket so the trace meets "Now". The week uses
 // hourly means plus hourly maxima. Nulls stay intact so gaps remain visible.

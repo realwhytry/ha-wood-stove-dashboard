@@ -1,5 +1,13 @@
 # Release notes
 
+## December 22, 2026 · Over-fire and lost-probe warnings
+
+- **Too hot is hard to miss.** At 900° and above the header turns red and leads with "Turn the air down". It keeps saying so above 1050°, where the probe itself becomes unreliable.
+- **A dead or stuck probe says so.** When the sensor goes offline the header shows the last reading and how old it is. A reading that has not changed for 10 minutes during a fire is flagged as possibly stuck. If the sensor reports °C and the dashboard expects °F, or the reverse, the header says that too.
+- **Phone alerts.** The package now sends an alert after 1 minute at or above 900°, and another when the probe stops reporting for 3 minutes or repeats one value for 10 minutes during a fire. Both always appear in Home Assistant. Set `alerts.notify` in `config.json` to get them on your phone as well. See **Step 7** in the README.
+- **The local alarm on the expanded ESP32-C3 build keeps working without Home Assistant.** The board no longer restarts every 15 minutes when it cannot reach Home Assistant or Wi-Fi. If the probe stops reporting, the LED blinks and the buzzer chirps.
+- **Updating an existing installation:** Copy `stove-data.js`, `stove-panels.js` and `stove-trace.js` into `/config/www/`, update the existing resource to `/local/stove-trace.js?v=13`, replace the view and the package, and restart Home Assistant. Your own `config.json` needs the new `alerts` block, the three new entity IDs, and `action` on the bands above 900°. Reflash the expanded ESP32-C3 board to get the new alarm.
+
 ## December 18, 2026 · Accurate cooling trace across slow cooldowns and turns
 
 - **Cooling stays blue all the way down.** The 1-hour, 6-hour and 24-hour traces now segment cooling legs directly from confirmed peaks to troughs using hysteresis (`max(5°F, 4% of extremum)`, scaled for °C) instead of reusing the lagged ten-minute rate threshold. Slow coal-bed cooldowns below 5° per ten minutes no longer turn orange, color changes land right on the peaks and troughs instead of 10–15 minutes late, and cooling stays continuous above the target range and below 100°.

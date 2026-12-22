@@ -6,6 +6,9 @@ import { dailyProgress, roomTemperatures, stoveTrace } from './stove-cards.mjs';
 import { ladder } from './ladder.mjs';
 import { readout } from './readout.mjs';
 
+// "Too hot" plus its advice reads as one phrase in the reference ladder.
+const rowText = ({ label, action }) => (action ? `${label}, ${action[0].toLowerCase()}${action.slice(1)}` : label);
+
 export const buildView = (config) => {
   const { entities, flue, footnote, roomBands = [], rooms = [], thermostatHumidity = null, unit, view } = config;
   const bands = flue.bands;
@@ -34,7 +37,7 @@ export const buildView = (config) => {
   const bandLadder = ladder(
     {
       heading: `Aim for ${flue.target[0]} to ${flue.target[1]}${temperatureSuffix(unit)}`,
-      rows: ladderRows.map((row) => ({ lead: row.range, text: row.label, color: row.color })),
+      rows: ladderRows.map((row) => ({ lead: row.range, text: rowText(row), color: row.color })),
       current: currentRow,
     },
     { grid_options: full },

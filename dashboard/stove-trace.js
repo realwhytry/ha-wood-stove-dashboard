@@ -1,6 +1,6 @@
 // Independent live and burn history cards share one interactive plot.
-import './stove-panels.js?v=12';
-import { BUCKET, MAX_GAP, MINUTE, PHASE_HISTORY, aggregateTrace, burnReading, burnSessions, compareBurn, currentReading, fluePhases, mergeReadings, priorHeat, reading, roomResponse, summarize, temperatureSuffix, traceCooling, trendText } from './stove-data.js?v=12';
+import './stove-panels.js?v=13';
+import { BUCKET, MAX_GAP, MINUTE, PHASE_HISTORY, aggregateTrace, burnReading, burnSessions, compareBurn, duration, flueStatus, fluePhases, lastGood, mergeReadings, priorHeat, reading, roomResponse, summarize, temperatureSuffix, traceCooling } from './stove-data.js?v=13';
 
 const HOUR = 60 * MINUTE;
 
@@ -20,14 +20,6 @@ const weekday = new Intl.DateTimeFormat([], { weekday: 'short' });
 
 const timeLabel = t => clock.format(t);
 
-const duration = ms => {
-  const minutes = Math.floor(ms / MINUTE);
-
-  if (minutes < 60) return minutes === 0 && ms > 0 ? '<1 min' : minutes + ' min';
-
-  return Math.floor(minutes / 60) + 'h' + (minutes % 60 ? ' ' + minutes % 60 + 'm' : '');
-};
-
 const BURNS = 'burns';
 
 function chartTemplate({ controls, legend, details = '' }) {
@@ -40,18 +32,19 @@ function chartTemplate({ controls, legend, details = '' }) {
     --trace-ink:var(--warning-color,currentColor); --trace-high:var(--error-color,currentColor);
     --trace-tint:var(--secondary-background-color); --trace-rule:var(--divider-color,currentColor);
     --trace-ground:var(--card-background-color);
+    --alarm-fill:var(--trace-alarm,#c62828); --alarm-ink:#fff;
   }
   ha-card { display:block; padding:24px 24px 8px; font-variant-numeric:tabular-nums; color:var(--primary-text-color); }
   header, nav, .key, summary, .toggle, dl div { display:flex; align-items:center; gap:8px; }
   header, summary, dl div { justify-content:space-between; }
   header { display:grid; grid-template-columns:auto minmax(0,1fr); gap:16px; }
-  .title { font-size:11px; font-weight:600; color:var(--secondary-text-color); letter-spacing:.1em; text-transform:uppercase; }
+  .title { margin:0; font-size:11px; font-weight:600; color:var(--secondary-text-color); letter-spacing:.1em; text-transform:uppercase; }
   .reading { display:flex; align-items:baseline; letter-spacing:-.04em; font-size:clamp(44px,calc(13.5 * var(--trace-cqi,1vw)),68px); font-weight:300; line-height:1.08; }
   .direction { text-align:right; text-wrap:balance; line-height:1.3; }
   .trend { font-size:clamp(16px,calc(4.8 * var(--trace-cqi,1vw)),24px); font-weight:500; letter-spacing:-.02em; }
   .band { font-size:15px; margin-top:4px; color:var(--secondary-text-color); }
-  .problem, .elevated { color:var(--trace-high); }
-  .elevated { font-weight:500; }
+  .problem { color:var(--trace-high); }
+  .sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   ha-card.wide header { gap:24px; }
   ha-card.wide .direction { text-align:left; border-left:1px solid var(--trace-rule); padding-left:24px; }
   nav {
@@ -88,6 +81,7 @@ function chartTemplate({ controls, legend, details = '' }) {
   .maxima { stroke:var(--secondary-text-color); stroke-width:1.5; stroke-linejoin:round; }
   .typical { stroke:var(--secondary-text-color); stroke-width:1.5; stroke-dasharray:5 4; }
   .limit { stroke:var(--trace-high); stroke-dasharray:4 5; }
+  .marker.high { fill:var(--trace-high); }
   .marker { fill:var(--trace-ink); stroke:var(--trace-ground); stroke-width:2; }
   .series.cooling { stroke:var(--trace-cooling); }
   .marker.cooling { fill:var(--trace-cooling); }
@@ -145,6 +139,15 @@ function chartTemplate({ controls, legend, details = '' }) {
   ha-card.narrow .burn-key span::before { width:12px; }
   ha-card.narrow .context, ha-card.narrow table, ha-card.narrow thead th { font-size:12px; }
   ha-card.narrow svg { height:144px; }
+  ha-card.alarm header { margin-top:8px; padding:12px 16px; border-radius:12px; background:var(--alarm-fill); color:var(--alarm-ink); }
+  ha-card.alarm .direction { text-wrap:wrap; overflow-wrap:anywhere; border:none; padding-left:0; }
+  ha-card.alarm .trend { font-size:20px; font-weight:600; letter-spacing:-.01em; }
+  ha-card.alarm .band { color:inherit; }
+  @media (forced-colors: active) {
+    ha-card.alarm header { border:3px solid CanvasText; background:Highlight; color:HighlightText; }
+    button[aria-pressed=true] { background:Highlight; color:HighlightText; }
+    .marker.high { fill:Highlight; }
+  }
 </style>
 <style class="surface"></style>
 <ha-card>
@@ -170,7 +173,8 @@ function chartTemplate({ controls, legend, details = '' }) {
 
 const traceTemplate = chartTemplate({
   controls: `
-  <div class="title">Flue temperature</div>
+  <h2 class="title">Flue temperature</h2>
+  <div class="sr" role="alert"></div>
   <header>
     <div class="reading"><span class="current">—</span><span class="unit"></span></div>
     <div class="direction"><div class="trend"></div><div class="band"></div></div>
@@ -186,7 +190,7 @@ const traceTemplate = chartTemplate({
 
 const burnTemplate = chartTemplate({
   controls: `
-  <div class="title">Burns · Past 7 days</div>
+  <h2 class="title">Burns · Past 7 days</h2>
   <label class="choose" hidden>Burn start<select aria-label="Burn start in the past seven days"></select></label>`,
   legend: '<div class="key burn-key" hidden><span>This burn <b></b></span><span class="baseline">Usual <b></b></span></div>',
   details: `
@@ -637,7 +641,7 @@ class StoveChart extends HTMLElement {
     const last = points.at(-1);
 
     if (live && last?.value != null) {
-      const marker = chart.cooling?.at(-1) ? 'marker cooling' : 'marker';
+      const marker = chart.alarm ? 'marker high' : chart.cooling?.at(-1) ? 'marker cooling' : 'marker';
       add('circle', { cx: Math.round(x(last.time) * 2) / 2, cy: y(last.value), r: 5, class: marker });
     }
 
@@ -770,6 +774,8 @@ class StoveTrace extends StoveChart {
   resetData() {
     this.live = [];
     this.lastState = null;
+    this.alert = null;
+    setText(this.$('.sr'), '');
   }
 
   get isLive() {
@@ -864,27 +870,34 @@ class StoveTrace extends StoveChart {
     if (generation === this.generation) this.history.set(period, { time: now, rows });
   }
 
+  // Render only. flueStatus decides what the header says.
   updateHeader(now, summary, phase) {
-    const value = currentReading(this.lastState, this.ha.connected !== false, now, this.config);
-    const { band, number, problem, recent, age, unit } = value;
-    const trend = this.$('.trend');
-    const bandEl = this.$('.band');
-    const name = (recent && phase) || band?.label || '';
-    const heading = problem || (recent ? trendText(summary, unit) : 'Last change ' + duration(age) + ' ago');
+    const status = flueStatus({
+      state: this.lastState, connected: this.ha.connected !== false, now, config: this.config,
+      summary, phase, lastGood: lastGood(this.live),
+    });
 
-    const color = name === 'Cooling down' ? 'var(--trace-cooling)'
-      : recent && phase ? 'var(--trace-ink)' : band?.color || 'var(--secondary-text-color)';
+    const color = status.tone === 'over' ? ''
+      : status.tone === 'frozen' ? 'var(--secondary-text-color)'
+        : status.phase === 'Cooling down' ? 'var(--trace-cooling)'
+          : status.phase ? 'var(--trace-ink)' : status.band?.color || 'var(--secondary-text-color)';
 
+    this.$('ha-card').classList.toggle('alarm', status.tone === 'over');
     setStyle(this.$('.reading'), 'color', color);
-    setText(this.$('.current'), number ?? '—');
-    setText(this.$('.unit'), temperatureSuffix(unit) ?? '');
-    setText(trend, heading);
-    trend.classList.toggle('problem', Boolean(problem));
-    setText(bandEl, name);
-    setHidden(bandEl, !name);
-    bandEl.classList.toggle('elevated', !problem && Number(this.lastState.state) >= this.config.high);
+    setText(this.$('.current'), status.number ?? '—');
+    setText(this.$('.unit'), status.unit);
+    setText(this.$('.trend'), status.primary);
+    this.$('.trend').classList.toggle('problem', status.tone === 'problem');
+    setText(this.$('.band'), status.secondary);
+    setHidden(this.$('.band'), !status.secondary);
 
-    return value;
+    // Speak once when a state is entered, never on later updates or repeats.
+    if (status.alert !== this.alert) {
+      this.alert = status.alert;
+      setText(this.$('.sr'), status.announcement ?? '');
+    }
+
+    return status;
   }
 
   liveChart(start, end, summary, value, cooling) {
@@ -959,6 +972,7 @@ class StoveTrace extends StoveChart {
       ? this.liveChart(start, end, summary, current, traceCooling(this.live, this.config, MAX_GAP))
       : this.longChart(end, current);
 
+    chart.alarm = current.tone === 'over';
     const { points, maxima } = chart;
 
     if (!this.isLive && chart.gap === BUCKET) {

@@ -4,7 +4,7 @@
 # Install card-mod from HACS and use HA dark mode.
 #
 # Copy stove-data.js, stove-panels.js and stove-trace.js from dashboard/ to /config/www/.
-# Register only /local/stove-trace.js?v=12 as a JavaScript module before opening the view.
+# Register only /local/stove-trace.js?v=13 as a JavaScript module before opening the view.
 #
 # Entities expected (provided by packages/wood_stove.yaml and esphome/wood-stove.yaml):
 #   - sensor.wood_stove_flue_temperature
@@ -59,13 +59,16 @@ sections:
             label: Hot burn
           - below: 1050
             color: '#ff5a4d'
-            label: 'Too hot, turn the air down'
+            label: Too hot
+            action: Turn the air down
           - below: 1112
             color: '#ff5a4d'
             label: 'Near probe limit, reading unreliable'
+            action: Turn the air down
           - below: null
             color: '#ff5a4d'
             label: Probe limit reached
+            action: Turn the air down
         grid_options:
           columns: full
         surface: 'ha-card { background: linear-gradient(180deg, rgba(255,255,255,0.05), transparent 42%), rgba(255,255,255,0.055); -webkit-backdrop-filter: blur(20px) saturate(160%); backdrop-filter: blur(20px) saturate(160%); border: 1px solid rgba(255,255,255,0.12); border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,0.16), 0 18px 40px rgba(0,0,0,0.30); font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --ha-font-family-body: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", system-ui, "Segoe UI", Roboto, sans-serif; --primary-text-color: rgba(255,255,255,0.94); --secondary-text-color: rgba(235,235,245,0.70); overflow: hidden; --trace-rule: rgba(255,255,255,0.12); --trace-cooling: #8ab4ff; --trace-ink: #ff9a3c; --trace-high: #ff5a4d; --trace-tint: rgba(255,255,255,0.105); --trace-edge: rgba(255,255,255,0.16); --trace-ground: #1b1d23; } @media (prefers-reduced-transparency: reduce) { ha-card { background: #1b1d23; -webkit-backdrop-filter: none; backdrop-filter: none; } } @media (prefers-contrast: more) { ha-card { background: #14161b; border-color: rgba(255,255,255,0.50); } }'

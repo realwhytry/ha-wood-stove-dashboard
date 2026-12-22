@@ -1,8 +1,11 @@
 // Builds the Home Assistant companion package YAML from config.json so thresholds stay in sync.
+import { buildAlerts } from './alerts.mjs';
+
 const stripDomain = (entityId) => entityId.split('.').slice(1).join('.');
 
 export const buildPackage = (config) => {
   const { entities, hotBurn, unit } = config;
+  const alerts = buildAlerts(config);
   const hotBurnHours = Number((hotBurn.minutes / 60).toFixed(4));
 
   const updateLogTemplate = [
@@ -65,6 +68,7 @@ export const buildPackage = (config) => {
           },
         ],
       },
+      ...alerts.template,
     ],
     // Only max_age limits the buffer. A count cap can silently shorten a busy hour.
     sensor: [
@@ -168,6 +172,7 @@ export const buildPackage = (config) => {
           },
         ],
       },
+      ...alerts.automation,
     ],
   };
 };

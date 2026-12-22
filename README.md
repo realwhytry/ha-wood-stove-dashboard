@@ -115,7 +115,7 @@ What you can add on the same board:
 
 - **Upgrade to `MAX31855` or `MAX31856`:** Finer resolution, thermocouple fault detection (open or shorted probe), and higher temperature ceilings when paired with a high-temp/Inconel K-type probe. Since SPI devices share `SCK` (`GPIO4`) and `MISO` (`GPIO5`) and only need separate `CS` pins, one ESP can read multiple probes at once (flue gas on `GPIO7`, stove-top surface or catalytic combustor on `GPIO10`).
 - **Use an ESP32 / ESP32-C3 / ESP32-S3:** Extra GPIOs, USB-C, and it can double as a **Home Assistant Bluetooth Proxy** for nearby BLE room temp/humidity sensors (great if you enable the optional room temperatures card).
-- **Local buzzer and LED** use the raw ESP32-C3 flue reading before filtering for Home Assistant. The expanded example switches both on at 482°C or higher and off at 470°C or lower. Between those levels or on a missing reading the outputs keep their previous state. These are example settings. The logic has been replayed in software, and the physical outputs still need testing on your hardware.
+- **Local buzzer and LED** run on the board itself, from the raw flue reading, so they work with Wi-Fi or Home Assistant down. Both stay on from 482°C (900°F) until the flue falls to 470°C (878°F). If the probe gives no reading for 10 seconds, the LED blinks and the buzzer chirps every few seconds (LED only if the last reading was below 200°C). Losing the probe never silences an over-fire alarm. The logic has been replayed in software but not on physical outputs: unplug the probe once to check that you can see the LED and hear the buzzer from where you will be.
 - **Local display and ambient sensor:** Add a 0.96" SSD1306 OLED (and optionally an SHT41 or BME280 away from stove heat) on the shared I2C bus (`SDA` `GPIO6`, `SCL` `GPIO3`).
 - **Automatic blower or fan control:** Use the flue temperature sensor in a simple HA automation to switch a stove blower smart plug or ceiling fan on once the flue crosses ~350°F, and shut it off when the coals die down.
 - **Non-ESPHome probes:** The dashboard and HA package only need a numeric temperature `sensor.*` entity (plus optional Wi-Fi and uptime sensors), so MQTT probes, Zigbee bridges, or commercial Wi-Fi thermocouple monitors work too.
@@ -169,9 +169,9 @@ Once it boots, open `http://homeassistant.local:8123` in a browser, create your 
 3. Create a folder named `packages` inside `/config/`, create `packages/wood_stove.yaml`, and paste [`packages/wood_stove.yaml`](packages/wood_stove.yaml).
 4. Create `/config/www/` if needed and copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) into it. Keep all three filenames unchanged.
 5. Go to **Developer tools -> YAML -> Check configuration**. If it reports valid, restart Home Assistant.
-6. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/stove-trace.js?v=12` as a **JavaScript module**. Only the trace module needs registration. Reload the browser.
+6. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/stove-trace.js?v=13` as a **JavaScript module**. Only the trace module needs registration. Reload the browser.
 
-This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day log helper, and both automations. *(Requires Home Assistant 2024.10+ for the `triggers`/`conditions`/`actions` automation keys.)*
+This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day log helper, the phone alert sensors, and the automations. *(Requires Home Assistant 2024.10+ for the `triggers`/`conditions`/`actions` automation keys.)*
 
 ### Step 5: Add the dashboard view (~2 min)
 
@@ -196,8 +196,40 @@ This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day 
    - **WireGuard (self-hosted alternative):** Run the **WireGuard** add-on in Home Assistant (or your router's built-in WireGuard server on UniFi, OPNsense, GL.iNet, etc.) and connect from the WireGuard app on your phone.
    - **Home Assistant Cloud / Nabu Casa (paid, zero-config):** If you don't want to run a VPN app on your phone, [Nabu Casa](https://www.nabucasa.com/) gives you an encrypted remote URL with no extra setup and supports Home Assistant development.
 3. **Optional: phone push alerts and home-screen widgets:**
-   - Add a quick HA automation to send a mobile push notification if `sensor.wood_stove_flue_temperature` stays above `900`°F for 1 minute (over-fire warning), or when `counter.wood_stove_hot_burns` increments (daily hot burn done).
+   - Over-fire and probe-lost phone alerts are already in the package. See [Phone alerts](#step-7-phone-alerts-5-min) to send them to your phone.
    - Since last-hour high/average/low are standard HA sensors, you can also display them directly in a native iOS or Android Home Assistant home-screen widget.
+
+### Step 7: Phone alerts (~5 min)
+
+The package sends two alerts:
+
+- **Over-fire:** the flue has been at or above 900°F for 1 minute. You get one alert until the flue falls below 875°F, so a reading that hovers around 900° does not send a new one each time.
+- **Probe lost:** a fire was burning (the flue was at or above 400°F) and then the probe stopped reporting for 3 minutes, or kept repeating the same reading for 10 minutes. A probe that drops out on a cold stove does not alert.
+
+Both always create a notification in Home Assistant (the bell in the sidebar). To get them on your phone as well:
+
+1. Find your phone's action name. In **Developer tools → Actions**, type `notify.mobile_app` in the action box. Your phone appears as `notify.mobile_app_<your phone's name>`.
+2. Put it in `config.json` and rebuild, then copy the new package to your Home Assistant and restart it:
+
+   ```json
+   "alerts": {
+     "notify": "notify.mobile_app_my_phone",
+     "overFire": { "minutes": 1, "clearBelow": 875 },
+     "probeLost": { "minutes": 3, "above": 400, "frozenMinutes": 10 }
+   }
+   ```
+
+   ```bash
+   npm run build
+   ```
+
+   The 900° alert point is the edge of the **Hot burn** band in `flue.bands`. In a Celsius config set `clearBelow` and `above` in °C too.
+3. The over-fire alert is sent as a critical notification. On iPhone, allow **Critical Alerts** for the Home Assistant app (iOS **Settings → Notifications**), and it sounds even when the phone is silent or in Do Not Disturb. On Android it plays on the alarm channel, so it rings in silent or vibrate mode. The probe-lost alert is an ordinary notification. See the Home Assistant companion app docs on [critical notifications](https://companion.home-assistant.io/docs/notifications/critical-notifications) for how each platform treats them.
+4. To test it, go to **Developer tools → Actions**, choose **Automation: Trigger**, pick **Wood stove: over-fire alert** and run it. You should get the phone alert and the notification in Home Assistant right away, showing the current flue reading.
+
+If the phone action is missing or fails, the notification in Home Assistant is still created and the error appears in **Settings → System → Logs**.
+
+Phone alerts depend on Home Assistant, your Wi-Fi, your internet connection and your phone all working. They do not replace a smoke alarm or carbon monoxide alarm. Keep working ones near the stove.
 
 ---
 
@@ -206,18 +238,18 @@ This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day 
 1. Install [card-mod](https://github.com/thomasloven/lovelace-card-mod) from HACS and use HA dark mode.
 2. Flash [`esphome/wood-stove.yaml`](esphome/wood-stove.yaml) or [`esphome/wood-stove-esp32c3.yaml`](esphome/wood-stove-esp32c3.yaml) (or point `config.json` at your existing flue sensor).
 3. Drop [`packages/wood_stove.yaml`](packages/wood_stove.yaml) into `config/packages/wood_stove.yaml` (with `packages: !include_dir_named packages`) and restart HA.
-4. Copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) to `/config/www/`. Register `/local/stove-trace.js?v=12` as a JavaScript module under **Settings → Dashboards → ⋮ → Resources**, then reload the browser.
+4. Copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) to `/config/www/`. Register `/local/stove-trace.js?v=13` as a JavaScript module under **Settings → Dashboards → ⋮ → Resources**, then reload the browser.
 5. Paste [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) into a dashboard's `views:` list.
 
 ---
 
-**Upgrading an existing installation** — Copy all three JavaScript files, update the existing stove resource to `/local/stove-trace.js?v=12`, replace the view and package, and reload the browser. Register the resource only once. The new statistics helpers use only a one-hour time window. The previous 1,000-sample cap can shorten the window with faster firmware. The dashboard also works at the older polling rate. Keep your board settings, credentials and entity names when updating firmware.
+**Upgrading an existing installation** — Copy all three JavaScript files, update the existing stove resource to `/local/stove-trace.js?v=13`, replace the view and package, and reload the browser. Register the resource only once. The new statistics helpers use only a one-hour time window. The previous 1,000-sample cap can shorten the window with faster firmware. The dashboard also works at the older polling rate. Keep your board settings, credentials and entity names when updating firmware.
 
 ## Customizing thresholds, units, rooms, or entity IDs
 
 Both generated YAML files are built from [`config.json`](config.json) with zero npm dependencies (Node 18+):
 
-1. Edit [`config.json`](config.json) (entity IDs, temperature bands, hot-burn minutes/threshold, unit, optional `rooms` list, or footnote).
+1. Edit [`config.json`](config.json) (entity IDs, temperature bands, hot-burn minutes/threshold, phone alerts, unit, optional `rooms` list, or footnote).
 2. To turn on the optional **Room temperatures** card, populate `rooms` in `config.json`. Include the wall sensor for the thermostat’s own temperature. For humidity alone you can still use the separate `thermostatHumidity` setting.
 
 ```json
@@ -272,7 +304,7 @@ dashboard/wood-stove-view.yaml   # Generated Home Assistant Sections view
 dashboard/stove-trace.js         # Live flue chart and history controls
 dashboard/stove-panels.js        # Room temperatures, humidity and hot-burn progress
 dashboard/stove-data.js          # Temperature history and time windows
-packages/wood_stove.yaml         # Generated HA package (helpers, statistics, automations)
+packages/wood_stove.yaml         # Generated HA package (helpers, statistics, alerts, automations)
 esphome/wood-stove.yaml                 # Wemos D1 mini (ESP8266) + MAX6675 ESPHome probe config
 esphome/wood-stove-esp32c3.yaml         # ESP32-C3 + MAX6675 ESPHome probe config
 esphome/wood-stove-esp32c3-expanded.yaml # Expanded ESP32-C3 (dual MAX31855, local alarm, BLE proxy)

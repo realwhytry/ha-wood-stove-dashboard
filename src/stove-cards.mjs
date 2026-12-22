@@ -9,8 +9,8 @@ const panel = (config, style = '') => ({
   surface: pane({}, `--trace-rule: ${INK.hairline}; ${style}`).card_mod.style,
 });
 
-const limits = bands => bands.map(({ below, label, color }) => ({
-  below: Number.isFinite(below) ? below : null, color, label: label ?? null,
+const limits = bands => bands.map(({ below, label, color, action }) => ({
+  below: Number.isFinite(below) ? below : null, color, label: label ?? null, ...(action && { action }),
 }));
 
 export function stoveTrace({ entity, hour, flue, unit, sessionStart }) {

@@ -12,6 +12,9 @@
     "flueHighLastHour": "sensor.wood_stove_flue_high_last_hour",
     "flueAverageLastHour": "sensor.wood_stove_flue_average_last_hour",
     "flueLowLastHour": "sensor.wood_stove_flue_low_last_hour",
+    "overFire": "binary_sensor.wood_stove_over_fire",
+    "fireAtLastReading": "binary_sensor.wood_stove_fire_at_last_reading",
+    "flueNotReporting": "binary_sensor.wood_stove_flue_not_reporting",
     "hotBurnRange": "binary_sensor.wood_stove_hot_burn_range",
     "hotBurnToday": "sensor.wood_stove_hot_burn_today",
     "hotBurnCount": "counter.wood_stove_hot_burns",
@@ -29,9 +32,9 @@
       { "below": 550, "label": "Below target", "color": "#ffc27a" },
       { "below": 750, "label": "Sweet spot", "color": "#ff9a3c" },
       { "below": 900, "label": "Hot burn", "color": "#ff7a1a" },
-      { "below": 1050, "label": "Too hot, turn the air down", "color": "#ff5a4d" },
-      { "below": 1112, "label": "Near probe limit, reading unreliable", "color": "#ff5a4d" },
-      { "below": null, "label": "Probe limit reached", "color": "#ff5a4d" }
+      { "below": 1050, "label": "Too hot", "action": "Turn the air down", "color": "#ff5a4d" },
+      { "below": 1112, "label": "Near probe limit, reading unreliable", "action": "Turn the air down", "color": "#ff5a4d" },
+      { "below": null, "label": "Probe limit reached", "action": "Turn the air down", "color": "#ff5a4d" }
     ]
   },
   "hotBurn": {
@@ -43,6 +46,11 @@
     "showDays": 7,
     "keepDays": 14,
     "barScaleMax": 45
+  },
+  "alerts": {
+    "notify": null,
+    "overFire": { "minutes": 1, "clearBelow": 875 },
+    "probeLost": { "minutes": 3, "above": 400, "frozenMinutes": 10 }
   },
   "rooms": [],
   "roomBands": [
