@@ -56,6 +56,10 @@ During a burn, unchanged readings are sent about every two seconds. Home Assista
 
 The live graph uses the existing Home Assistant connection after its initial history request. It leaves breaks for unavailable states and gaps longer than 90 seconds. “Steady” means the entire two-minute span stayed within less than 1°C (1.8°F). A brief spike followed by a return to the starting temperature shows as “No net change.”
 
+**Returning to the chart.** A quick return keeps the recent trend and time in range visible. The card requests the missing readings over Home Assistant’s WebSocket connection, including 45 seconds of overlap for delayed Recorder writes. If the previous history is missing, incomplete or at least 15 minutes old, it requests a full window. The 6-hour and 24-hour tabs share five-minute statistics.
+
+The browser remembers the selected tab and stores compact previews of the last hour and the most recent longer chart. A preview less than 15 minutes old can appear as “Saved chart” after a full reload. The temperature comes from the current sensor state and the trend waits for full-resolution readings. Previews are matched to the Home Assistant account, sensor and unit. Clearing site data removes them and the tab preference. The card also works when browser storage is blocked.
+
 Use a recorded numeric temperature entity with `state_class: measurement`. Keep its units consistent with `config.json`. The dashboard reads local Home Assistant data. Files in `/config/www/` are publicly served by Home Assistant, so keep credentials and sensor IDs in your private configuration.
 
 ---
@@ -167,9 +171,9 @@ Once it boots, open `http://homeassistant.local:8123` in a browser, create your 
      packages: !include_dir_named packages
    ```
 3. Create a folder named `packages` inside `/config/`, create `packages/wood_stove.yaml`, and paste [`packages/wood_stove.yaml`](packages/wood_stove.yaml).
-4. Create `/config/www/` if needed and copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) into it. Keep all three filenames unchanged.
+4. Create `/config/www/` if needed and copy [stove-data.js](dashboard/stove-data.js), [stove-history.js](dashboard/stove-history.js), [stove-cache.js](dashboard/stove-cache.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) into it. Keep all five filenames unchanged.
 5. Go to **Developer tools -> YAML -> Check configuration**. If it reports valid, restart Home Assistant.
-6. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/stove-trace.js?v=12` as a **JavaScript module**. Only the trace module needs registration. Reload the browser.
+6. Go to **Settings → Dashboards → ⋮ → Resources** and add `/local/stove-trace.js?v=13` as a **JavaScript module**. Only the trace module needs registration. Reload the browser.
 
 This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day log helper, and both automations. *(Requires Home Assistant 2024.10+ for the `triggers`/`conditions`/`actions` automation keys.)*
 
@@ -206,12 +210,14 @@ This creates the last-hour statistics sensors, daily hot-burn tracker, burn-day 
 1. Install [card-mod](https://github.com/thomasloven/lovelace-card-mod) from HACS and use HA dark mode.
 2. Flash [`esphome/wood-stove.yaml`](esphome/wood-stove.yaml) or [`esphome/wood-stove-esp32c3.yaml`](esphome/wood-stove-esp32c3.yaml) (or point `config.json` at your existing flue sensor).
 3. Drop [`packages/wood_stove.yaml`](packages/wood_stove.yaml) into `config/packages/wood_stove.yaml` (with `packages: !include_dir_named packages`) and restart HA.
-4. Copy [stove-data.js](dashboard/stove-data.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) to `/config/www/`. Register `/local/stove-trace.js?v=12` as a JavaScript module under **Settings → Dashboards → ⋮ → Resources**, then reload the browser.
+4. Copy [stove-data.js](dashboard/stove-data.js), [stove-history.js](dashboard/stove-history.js), [stove-cache.js](dashboard/stove-cache.js), [stove-panels.js](dashboard/stove-panels.js) and [stove-trace.js](dashboard/stove-trace.js) to `/config/www/`. Register `/local/stove-trace.js?v=13` as a JavaScript module under **Settings → Dashboards → ⋮ → Resources**, then reload the browser.
 5. Paste [`dashboard/wood-stove-view.yaml`](dashboard/wood-stove-view.yaml) into a dashboard's `views:` list.
 
 ---
 
-**Upgrading an existing installation** — Copy all three JavaScript files, update the existing stove resource to `/local/stove-trace.js?v=12`, replace the view and package, and reload the browser. Register the resource only once. The new statistics helpers use only a one-hour time window. The previous 1,000-sample cap can shorten the window with faster firmware. The dashboard also works at the older polling rate. Keep your board settings, credentials and entity names when updating firmware.
+**Upgrading from v12** — Copy all five JavaScript files from [dashboard/](dashboard/) into `/config/www/`. Change your existing resource to `/local/stove-trace.js?v=13` and reload the browser. Keep your current view, package and firmware. Only the trace module needs a resource entry.
+
+For older installations, also review the [release notes](CHANGELOG.md) for view and package changes. Keep your board settings, credentials and entity names when updating firmware.
 
 ## Customizing thresholds, units, rooms, or entity IDs
 
@@ -272,6 +278,8 @@ dashboard/wood-stove-view.yaml   # Generated Home Assistant Sections view
 dashboard/stove-trace.js         # Live flue chart and history controls
 dashboard/stove-panels.js        # Room temperatures, humidity and hot-burn progress
 dashboard/stove-data.js          # Temperature history and time windows
+dashboard/stove-history.js       # Recorder queries and merging live readings
+dashboard/stove-cache.js         # Local chart previews and time range
 packages/wood_stove.yaml         # Generated HA package (helpers, statistics, automations)
 esphome/wood-stove.yaml                 # Wemos D1 mini (ESP8266) + MAX6675 ESPHome probe config
 esphome/wood-stove-esp32c3.yaml         # ESP32-C3 + MAX6675 ESPHome probe config

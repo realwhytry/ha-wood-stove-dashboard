@@ -14,8 +14,8 @@ const viewHeader = `# Wood Stove Dashboard View (Home Assistant Sections View)
 #
 # Install card-mod from HACS and use HA dark mode.
 #
-# Copy stove-data.js, stove-panels.js and stove-trace.js from dashboard/ to /config/www/.
-# Register only /local/stove-trace.js?v=12 as a JavaScript module before opening the view.
+# Copy all five JavaScript files from dashboard/ to /config/www/.
+# Register only /local/stove-trace.js?v=13 as a JavaScript module before opening the view.
 #
 # Entities expected (provided by packages/wood_stove.yaml and esphome/wood-stove.yaml):
 #   - ${config.entities.flue}

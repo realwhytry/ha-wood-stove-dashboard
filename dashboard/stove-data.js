@@ -5,12 +5,28 @@ export const BUCKET = 5 * MINUTE;
 
 export const MAX_GAP = 90_000;
 
-export function reading(state) {
-  const value = Number(state.state);
+function temperature(raw) {
+  const value = Number(raw);
 
+  return String(raw ?? '').trim() && Number.isFinite(value) ? value : null;
+}
+
+// Compact Recorder rows use epoch seconds. Match the millisecond precision of live pushes.
+export function historyReading(row) {
+  const seconds = row.lc ?? row.lu;
+  const ms = seconds * 1000;
+  const nearest = Math.round(ms);
+  // Exact millisecond timestamps can multiply back just below the integer.
+  // Only snap those that round-trip. Real sub-millisecond changes truncate like Date.parse.
+  const time = nearest / 1000 === seconds ? nearest : Math.trunc(ms);
+
+  return { time, value: temperature(row.s) };
+}
+
+export function reading(state) {
   return {
     time: Date.parse(state.last_changed),
-    value: String(state.state ?? '').trim() && Number.isFinite(value) ? value : null,
+    value: temperature(state.state),
   };
 }
 
@@ -87,6 +103,13 @@ export function trendText({ change, swing }, unit) {
   return (change > 0 ? 'Up ' : 'Down ') + amount + temperatureSuffix(unit) + ' in 2 min';
 }
 
+// The unit the sensor reports when it differs from the dashboard, else null.
+export function unitProblem(state, unit) {
+  const reported = state?.attributes?.unit_of_measurement;
+
+  return typeof reported === 'string' && reported.trim() && reported.trim() !== unit ? reported.trim() : null;
+}
+
 // Never show a number from cached history as the current measurement.
 // The band follows the unrounded reading, even just below a boundary.
 export function currentReading(state, connected, now, config) {
@@ -97,6 +120,10 @@ export function currentReading(state, connected, now, config) {
 
   if (point?.value == null || !Number.isFinite(point.time)) return { problem: config.offline || 'Probe offline' };
 
+  const reported = unitProblem(state, unit);
+
+  if (reported) return { problem: 'Sensor reports ' + reported + ', dashboard expects ' + unit, wrongUnit: true };
+
   const band = bands.find(b => b.below == null || point.value < b.below);
   const rounded = Math.round(point.value);
   const crosses = band && band.below != null && rounded >= band.below;
@@ -106,6 +133,41 @@ export function currentReading(state, connected, now, config) {
     number, unit, band, age: Math.max(0, now - point.time),
     recent: now - point.time <= MAX_GAP,
   };
+}
+
+// Browser clock minus Home Assistant clock, from states pushed while connected.
+// Each lag is "received minus last_updated": the real offset plus any delay. Keep
+// the smallest since connecting, so a slow link that delivers late readings is
+// never mistaken for a wrong clock. A state delivered on connect can be old, so
+// callers feed this only for pushes after the first one.
+export const NO_LAG = { count: 0, least: Infinity };
+
+// Below this the clocks are treated as equal.
+export const SKEW_IGNORED = 5000;
+
+export function observeLag(seen, state, received) {
+  const lag = received - Date.parse(state?.last_updated);
+
+  return Number.isFinite(lag) ? { count: seen.count + 1, least: Math.min(seen.least, lag) } : seen;
+}
+
+// Null until there are enough samples to say anything.
+export function clockOffset({ count, least }) {
+  if (count < 3) return null;
+
+  return Math.abs(least) < SKEW_IGNORED ? 0 : least;
+}
+
+// Reject if the promise has not settled in `ms`. The caller can then retry;
+// a late answer is ignored by whatever generation check the caller already has.
+export function withTimeout(promise, ms) {
+  let timer;
+
+  const expired = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error('Request timed out')), ms);
+  });
+
+  return Promise.race([promise, expired]).finally(() => clearTimeout(timer));
 }
 
 // Intraday plots (6 hr, 24 hr) use 5-minute means and append live readings

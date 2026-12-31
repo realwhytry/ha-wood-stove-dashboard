@@ -1,8 +1,44 @@
 // Independent live and burn history cards share one interactive plot.
-import './stove-panels.js?v=12';
-import { BUCKET, MAX_GAP, MINUTE, PHASE_HISTORY, aggregateTrace, burnReading, burnSessions, compareBurn, currentReading, fluePhases, mergeReadings, priorHeat, reading, roomResponse, summarize, temperatureSuffix, traceCooling, trendText } from './stove-data.js?v=12';
+import './stove-panels.js?v=13';
+import { combineHistory, historyPlan } from './stove-history.js?v=13';
+import { clearPreview, readPeriod, readPreview, readStatisticsPreview, writePeriod, writePreview, writeStatisticsPreview } from './stove-cache.js?v=13';
+import { BUCKET, MAX_GAP, MINUTE, NO_LAG, PHASE_HISTORY, SKEW_IGNORED, aggregateTrace, burnReading, burnSessions, clockOffset, compareBurn, currentReading, fluePhases, mergeReadings, observeLag, priorHeat, reading, roomResponse, summarize, temperatureSuffix, traceCooling, trendText, unitProblem, withTimeout } from './stove-data.js?v=13';
+
+// Only full-resolution readings from this session can seed incremental requests.
+let recentTrace;
 
 const HOUR = 60 * MINUTE;
+const RAW_WINDOW = HOUR + PHASE_HISTORY + MAX_GAP;
+
+// Both intraday tabs slice the same five-minute statistics.
+const historyPeriod = minutes => minutes === 360 ? 1440 : minutes;
+
+// Visibility, reconnect and card recreation can coincide. Share the transport,
+// but let each consumer check its own generation before accepting the answer.
+const pendingReads = new WeakMap();
+
+function readOnce(connection, key, now, fetchRows) {
+  let pending = pendingReads.get(connection);
+
+  if (!pending) {
+    pending = new Map();
+    pendingReads.set(connection, pending);
+  }
+
+  const prior = pending.get(key);
+
+  if (prior && now >= prior.time && now - prior.time < 1000) return prior.promise;
+
+  const promise = withTimeout(fetchRows(), REQUEST_TIMEOUT).finally(() => {
+    if (pending.get(key)?.promise === promise) pending.delete(key);
+  });
+  pending.set(key, { time: now, promise });
+
+  return promise;
+}
+
+// A Home Assistant call that has not answered by now is retried.
+const REQUEST_TIMEOUT = 30_000;
 
 const PERIOD_LABELS = { 60: 'Last hour', 360: 'Last 6 hours', 1440: 'Last 24 hours', 10080: 'Last 7 days' };
 
@@ -413,24 +449,8 @@ class StoveChart extends HTMLElement {
     this.timer = null;
   }
 
-  resume = () => {
-    if (!this.active) return;
-
-    this.generation++;
-    this.history = new Map();
-    this.loading = new Set();
-    this.errors = new Set();
-    this.refresh();
-  };
-
-  set hass(hass) {
-    const previous = this.ha;
-    this.ha = hass;
-
-    if (!this.config || !this.isConnected) return;
-
-    if (!previous || previous.connected !== hass.connected) this.resume();
-    else this.stateChanged?.(previous);
+  now() {
+    return Date.now();
   }
 
   get active() {
@@ -439,9 +459,10 @@ class StoveChart extends HTMLElement {
 
   request(period) {
     const cache = this.history.get(period);
-    const lifetime = period === 10080 ? 30 * MINUTE : BUCKET;
+    const age = cache && this.now() - cache.time;
+    const fresh = cache && !cache.stale && (period === 60 || (age >= 0 && age < BUCKET));
 
-    if (this.loading.has(period) || (cache && (period === 60 || Date.now() - cache.time < lifetime))) return;
+    if (this.loading.has(period) || fresh) return;
 
     const generation = this.generation;
     this.loading.add(period);
@@ -510,8 +531,9 @@ class StoveChart extends HTMLElement {
     const compare = typical?.some(p => p.value !== null);
     const busy = this.loading.has(key) && !this.history.has(key);
 
+    const loading = chart.preview ? 'Refreshing history…' : 'Loading history…';
     const message = key === BURNS && this.ha.connected === false ? 'Burn history unavailable while offline.'
-      : this.errors.has(key) ? 'History unavailable. Retrying shortly.' : busy ? 'Loading history…' : '';
+      : this.errors.has(key) ? 'History unavailable. Retrying shortly.' : busy ? loading : '';
 
     this.$('ha-card').classList.toggle('empty', !metrics.length && !busy);
     const title = this.$('.history');
@@ -721,6 +743,13 @@ class StoveTrace extends StoveChart {
 
         this.details.open = false;
         this.minutes = minutes;
+        if (this.scope) {
+          writePeriod(this.scope, minutes);
+          const period = historyPeriod(minutes);
+          const cached = this.history.get(period);
+
+          if (!this.isLive && cached && !this.floor) writeStatisticsPreview(this.scope, period, cached);
+        }
         this.inspectTime = null;
         this.refresh();
       };
@@ -748,6 +777,7 @@ class StoveTrace extends StoveChart {
   }
 
   disconnectedCallback() {
+    this.saveHistory();
     this.viewport.disconnect();
     this.dirty = false;
     this.dirtyPlot = false;
@@ -768,8 +798,112 @@ class StoveTrace extends StoveChart {
   }
 
   resetData() {
+    this.scope = this.traceKey();
+    this.minutes = this.scope ? readPeriod(this.scope) : 60;
+    this.preview = null;
+    this.statsPreview = null;
+    this.offset = 0;
+    this.lag = NO_LAG;
+    // Anything still in flight belongs to the old config.
+    this.generation++;
+    this.history = new Map();
+    this.loading = new Set();
+    this.errors = new Set();
+    this.inspectTime = null;
+    this.plotKey = null;
+    this.plotRefs = null;
     this.live = [];
+    this.pushes = [];
+    this.floor = 0;
+    this.statsFloor = 0;
     this.lastState = null;
+  }
+
+  // Home Assistant time. The browser clock can be minutes off.
+  now() {
+    return Date.now() - this.offset;
+  }
+
+  // Cached rows stay on screen across a drop or a tab switch and are refetched.
+  resume = () => {
+    if (document.hidden) {
+      this.saveHistory();
+
+      return;
+    }
+    if (!this.active) return;
+
+    if (this.scope !== this.traceKey()) this.resetData();
+
+    this.lag = NO_LAG;
+    this.reload();
+  };
+
+  reload() {
+    this.generation++;
+    this.loading = new Set();
+    this.errors = new Set();
+
+    const raw = this.history.get(60);
+
+    if (raw) raw.stale = true;
+    this.refresh();
+  }
+
+  // Learn the clock offset from pushes, never from the first state on connect.
+  watchClock(previous, hass) {
+    const before = previous?.states[this.config.entity];
+    const after = hass.states[this.config.entity];
+
+    if (!before || !after || before === after || previous.connected === false || hass.connected === false) return false;
+
+    this.lag = observeLag(this.lag, after, Date.now());
+    const offset = clockOffset(this.lag);
+
+    if (offset === null || Math.abs(offset - this.offset) < SKEW_IGNORED) return false;
+    this.offset = offset;
+
+    return true;
+  }
+
+  set hass(hass) {
+    const previous = this.ha;
+    this.ha = hass;
+
+    if (!this.config || !this.isConnected) return;
+
+    const changedUser = previous && previous.user?.id !== hass.user?.id;
+    const disconnected = previous && previous.connected !== false && hass.connected === false;
+
+    if (changedUser || disconnected) {
+      // A transport can outlive the account or socket session it represented.
+      pendingReads.delete(previous.connection ?? previous);
+      this.generation++;
+      if (changedUser && recentTrace?.key === this.scope) recentTrace = undefined;
+    }
+
+    const entity = this.config.entity;
+    const accessChanged = Boolean(previous?.states[entity]) !== Boolean(hass.states[entity]);
+
+    if ((!previous || changedUser || accessChanged) && this.scope !== this.traceKey()) {
+      this.resetData();
+      this.resume();
+
+      return;
+    }
+
+    if (!previous || previous.connected !== hass.connected) {
+      this.resume();
+
+      return;
+    }
+    if (this.watchClock(previous, hass)) {
+      this.invalidateHistory();
+      this.reload();
+
+      return;
+    }
+    this.stateChanged(previous);
   }
 
   get isLive() {
@@ -784,13 +918,32 @@ class StoveTrace extends StoveChart {
 
     if (state === this.lastState && !hourChanged) return;
 
+    const wasWrong = unitProblem(this.lastState, this.config.unit);
+    const wrong = unitProblem(state, this.config.unit);
+
     if (state && state !== this.lastState) this.push(state);
     this.lastState = state;
-    // A new flue value updates the live header even on the day and week charts.
-    this.schedule(this.isLive);
+    if (wasWrong && !wrong) this.ensureHistory();
+    // Clear every chart immediately on a unit change, even on the day and week tabs.
+    this.schedule(this.isLive || Boolean(wrong || wasWrong));
   }
 
   push(state) {
+    // Readings in the wrong unit would plot and total as if they were right.
+    // The recorder cannot say which older ones were, so nothing before now stays.
+    if (unitProblem(state, this.config.unit)) {
+      this.invalidateHistory();
+      this.floor = this.now();
+
+      return;
+    }
+
+    if (unitProblem(this.lastState, this.config.unit)) {
+      // A Recorder bucket spanning the change could mix two temperature scales.
+      this.statsFloor = this.floor = this.now();
+    }
+    if (this.floor && this.now() - this.floor > RAW_WINDOW) this.floor = 0;
+
     const p = reading(state);
     const last = this.live.at(-1);
 
@@ -798,7 +951,13 @@ class StoveTrace extends StoveChart {
 
     if (last && p.time === last.time) this.live.pop();
     this.live.push(p);
-    const cutoff = Date.now() - HOUR - PHASE_HISTORY - MAX_GAP;
+    // Only actual pushes may override Recorder. Keep enough for the write lag
+    // plus an in-flight request, independently of what the chart is showing.
+    if (this.pushes.at(-1)?.time === p.time) this.pushes.pop();
+    this.pushes.push(p);
+    while (this.pushes.length > 1 && this.pushes[0].time < p.time - MAX_GAP) this.pushes.shift();
+
+    const cutoff = this.now() - RAW_WINDOW;
 
     if (this.live[0].time < cutoff) this.live = this.live.filter(pt => pt.time >= cutoff);
   }
@@ -811,7 +970,7 @@ class StoveTrace extends StoveChart {
         if (document.hidden) return;
 
         this.ensureHistory();
-        this.schedule(this.minutes <= 1440);
+        this.schedule();
       }, 15000);
     }
 
@@ -824,7 +983,7 @@ class StoveTrace extends StoveChart {
   }
 
   ensureHistory() {
-    if (this.ha.connected === false) return;
+    if (this.ha.connected === false || unitProblem(this.lastState, this.config.unit)) return;
     // The raw window drives every live header. Only consult older statistics
     // for a low flue when the beginning of this fire is outside that window.
     this.request(60);
@@ -837,31 +996,95 @@ class StoveTrace extends StoveChart {
       this.request(1440);
     }
 
-    if (!this.isLive) this.request(this.minutes);
+    if (!this.isLive) this.request(historyPeriod(this.minutes));
+  }
+
+  traceKey() {
+    const id = this.ha?.user?.id;
+
+    return id && this.ha.states[this.config.entity] ? JSON.stringify([id, this.config.entity, this.config.unit]) : null;
+  }
+
+  invalidateHistory() {
+    this.generation++;
+    this.history.clear();
+    this.loading.clear();
+    this.errors.clear();
+    this.live = [];
+    this.pushes = [];
+    this.preview = null;
+    this.statsPreview = null;
+    if (this.scope) clearPreview(this.scope);
+    pendingReads.delete(this.ha.connection ?? this.ha);
+    if (recentTrace?.key === this.scope) recentTrace = undefined;
+  }
+
+  saveHistory() {
+    const raw = this.history.get(60);
+
+    if (!this.scope || !raw || raw.stale || this.floor || !this.live.length) return;
+    // Advance coverage only through a received reading, never across a sleep.
+    const time = Math.max(raw.time, Math.min(this.now(), this.live.at(-1).time));
+    recentTrace = { key: this.scope, time, points: this.live.slice() };
+    writePreview(this.scope, recentTrace);
   }
 
   async load(period, generation) {
     const entity = this.config.entity;
-    const now = Date.now();
+    const now = this.now();
+    const connection = this.ha.connection ?? this.ha;
+    const key = JSON.stringify([this.scope, entity, this.config.unit, period, this.offset, this.floor]);
 
     if (period === 60) {
-      const from = new Date(now - HOUR - PHASE_HISTORY - MAX_GAP).toISOString();
+      const snapshot = this.scope && !this.floor && recentTrace?.key === this.scope ? recentTrace : null;
+      const plan = historyPlan(now, RAW_WINDOW, snapshot);
 
-      const rows = await this.ha.callApi('GET', 'history/period/' + from +
-        '?minimal_response&no_attributes&filter_entity_id=' + encodeURIComponent(entity));
+      if (!this.history.has(60) && this.scope && !this.floor) {
+        // Only a fresh, full-resolution snapshot can supply historical metrics.
+        if (plan.incremental && now - snapshot.time < MAX_GAP) {
+          this.live = mergeReadings(snapshot.points, this.live, now - RAW_WINDOW);
+          this.preview = null;
+        } else {
+          this.preview = readPreview(this.scope, now);
+        }
+      }
+
+      const rows = await readOnce(connection, key + ':' + (plan.incremental ? snapshot.time : 'full'), now, () =>
+        this.ha.callWS({
+          type: 'history/history_during_period',
+          start_time: new Date(plan.start).toISOString(),
+          entity_ids: [entity],
+          minimal_response: true,
+          no_attributes: true,
+          include_start_time_state: !plan.incremental,
+        }));
 
       if (generation !== this.generation) return;
 
-      this.live = mergeReadings((rows[0] ?? []).map(reading), this.live, now - HOUR - PHASE_HISTORY - MAX_GAP);
+      this.live = combineHistory(now, RAW_WINDOW, snapshot, rows[entity] ?? [], this.pushes, this.floor);
+      this.preview = null;
       this.history.set(period, { time: now });
+      this.saveHistory();
       this.ensureHistory();
 
       return;
     }
 
-    const rows = await this.statistics(now - period * MINUTE, period === 10080 ? 'hour' : '5minute');
+    if (this.scope && !this.floor && !this.history.has(period) && period === historyPeriod(this.minutes)) {
+      const saved = readStatisticsPreview(this.scope, period, now);
+      this.statsPreview = saved && { ...saved, period };
+    }
 
-    if (generation === this.generation) this.history.set(period, { time: now, rows });
+    const rows = await readOnce(connection, key, now, () =>
+      this.statistics(now - period * MINUTE, period === 10080 ? 'hour' : '5minute'));
+
+    if (generation !== this.generation) return;
+
+    const validRows = this.statsFloor ? rows.filter(row => row.start >= this.statsFloor) : rows;
+    this.history.set(period, { time: now, rows: validRows });
+    if (this.scope && !this.floor && period === historyPeriod(this.minutes)) {
+      writeStatisticsPreview(this.scope, period, { time: now, rows: validRows });
+    }
   }
 
   updateHeader(now, summary, phase) {
@@ -887,14 +1110,20 @@ class StoveTrace extends StoveChart {
     return value;
   }
 
-  liveChart(start, end, summary, value, cooling) {
-    const points = this.live.filter(p => p.time >= start && p.time <= end);
+  liveChart(start, end, summary, value) {
+    // Persisted points are downsampled and untrusted. Only draw them while waiting.
+    const preview = Boolean(this.preview && this.loading.has(60) && !this.floor);
+    const source = preview
+      ? mergeReadings(this.preview.points.filter(p => p.time < (this.live[0]?.time ?? end)), this.live, end - RAW_WINDOW)
+      : this.live;
+    const cooling = traceCooling(source, this.config, MAX_GAP);
+    const points = source.filter(p => p.time >= start && p.time <= end);
     const { rate, inRange, observed, peak } = summary;
     const { hour, target } = this.config;
     const unit = temperatureSuffix(this.config.unit);
 
     const metrics = [
-      ['Rate over 2 min', value.recent && rate !== null ? signed(rate) + '°/min' : '—'],
+      ['Rate over 2 min', value.recent && rate !== null ? signed(rate) + unit + '/min' : '—'],
       ['Target range', target.join('–') + unit],
       ['Peak', peak ? Math.round(peak.value) + unit + ' at ' + timeLabel(peak.time) : '—'],
       ['Time observed', duration(observed)],
@@ -914,26 +1143,30 @@ class StoveTrace extends StoveChart {
       points, start, end, live: value.recent, metrics,
       cooling: cooling.slice(cooling.length - points.length),
       note: 'Blue shows cooling on the trace. The two-minute reading above responds faster.',
-      context: observed ? duration(inRange) + ' in range' : 'No measured interval',
+      preview: Boolean(preview || (!this.history.has(60) && observed)),
+      context: preview ? 'Saved chart' : observed ? duration(inRange) + ' in range' : 'Time in range unknown',
     };
   }
 
   longChart(end, value) {
-    const data = this.history.get(this.minutes);
+    const period = historyPeriod(this.minutes);
+    const data = this.history.get(period);
+    const preview = !data && this.loading.has(period) && this.statsPreview?.period === period;
+    const rows = preview ? this.statsPreview.rows : data?.rows ?? [];
     const weekly = this.minutes === 10080;
-    const traceEnd = weekly ? (data?.time ?? end) : end;
-    const trace = aggregateTrace(data?.rows ?? [], this.minutes, traceEnd, weekly || !data ? [] : this.live);
+    const trace = aggregateTrace(rows, this.minutes, end, data && !weekly ? this.live : []);
     const { peak, points } = trace;
     const unit = temperatureSuffix(this.config.unit);
     const label = weekly ? 'Hourly' : '5 min';
     const last = points.at(-1);
-    const live = !weekly && value.recent && last?.value != null && traceEnd - last.time <= MAX_GAP;
+    const live = !weekly && value.recent && last?.value != null && end - last.time <= MAX_GAP;
 
     return {
-      ...trace, live, context: peak ? 'Peak ' + Math.round(peak.value) + unit : 'No peak recorded',
-      headline: points.length ? '' : 'No recorded statistics yet',
+      ...trace, live, preview, context: preview ? 'Saved chart' : peak ? 'Peak ' + Math.round(peak.value) + unit : 'No peak recorded',
+      // Only a load that finished and found nothing says so.
+      headline: points.length || !data ? '' : 'No recorded statistics yet',
       metrics: [
-        ['Period', PERIOD_LABELS[this.minutes] ?? (this.minutes / 60 + ' hours')],
+        ['Period', PERIOD_LABELS[this.minutes]],
         ['Resolution', weekly ? '1 hour' : '5 min'],
         ['Peak interval', peak ? dateTime.format(peak.time) : '—'],
       ],
@@ -945,7 +1178,7 @@ class StoveTrace extends StoveChart {
     if (!this.config || !this.ha) return;
 
     // Historical plots stay put while the independent current reading updates.
-    const end = Math.max(Date.now(), this.live.at(-1)?.time ?? 0);
+    const end = Math.max(this.now(), this.live.at(-1)?.time ?? 0);
     const start = end - (this.isLive ? this.minutes : 10) * MINUTE;
     const summary = summarize(this.live, start, end, this.config.target);
     const older = this.history.get(1440)?.rows ?? [];
@@ -955,9 +1188,12 @@ class StoveTrace extends StoveChart {
 
     if (!draw) return;
 
-    const chart = this.isLive
-      ? this.liveChart(start, end, summary, current, traceCooling(this.live, this.config, MAX_GAP))
-      : this.longChart(end, current);
+    // A wrong unit makes every plotted number and total wrong, so show none.
+    const chart = current.wrongUnit
+      ? { points: [], metrics: [], headline: 'No chart while the sensor unit is wrong' }
+      : this.isLive
+        ? this.liveChart(start, end, summary, current)
+        : this.longChart(end, current);
 
     const { points, maxima } = chart;
 
@@ -972,7 +1208,7 @@ class StoveTrace extends StoveChart {
     setHidden(this.$('.stats-key'), !points.length || !maxima?.length);
     setHidden(this.$('.max'), !maxima?.length);
     setText(this.$('.mean'), 'Hourly mean');
-    this.showChart(chart, this.isLive ? 60 : this.minutes);
+    this.showChart(chart, historyPeriod(this.minutes));
   }
 
   describe(index, inspecting) {
@@ -1046,6 +1282,25 @@ class StoveBurns extends StoveChart {
     this.viewport.disconnect();
     this.visible = false;
     super.disconnectedCallback();
+  }
+
+  resume = () => {
+    if (!this.active) return;
+
+    this.generation++;
+    this.history = new Map();
+    this.loading = new Set();
+    this.errors = new Set();
+    this.refresh();
+  };
+
+  set hass(hass) {
+    const previous = this.ha;
+    this.ha = hass;
+
+    if (!this.config || !this.isConnected) return;
+
+    if (!previous || previous.connected !== hass.connected) this.resume();
   }
 
   resetData() {

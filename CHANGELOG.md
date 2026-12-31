@@ -1,5 +1,12 @@
 # Release notes
 
+## December 31, 2026 · Faster chart loading on phones
+
+- Quick returns keep the graph, two-minute trend and time in range visible while the card catches up on missing readings.
+- Closely spaced wake and reconnect events share a history request. The 6-hour and 24-hour tabs reuse the same statistics.
+- The card remembers your last tab and can show a saved graph while Home Assistant reloads the readings. Graph previews expire after 15 minutes.
+- **Updating from v12** — Copy all five JavaScript files from `dashboard/` into `/config/www/`, including the new `stove-history.js` and `stove-cache.js`. Change the existing module resource to `/local/stove-trace.js?v=13` and reload the browser. The view, package and firmware can stay as they are.
+
 ## December 18, 2026 · Accurate cooling trace across slow cooldowns and turns
 
 - **Cooling stays blue all the way down.** The 1-hour, 6-hour and 24-hour traces now segment cooling legs directly from confirmed peaks to troughs using hysteresis (`max(5°F, 4% of extremum)`, scaled for °C) instead of reusing the lagged ten-minute rate threshold. Slow coal-bed cooldowns below 5° per ten minutes no longer turn orange, color changes land right on the peaks and troughs instead of 10–15 minutes late, and cooling stays continuous above the target range and below 100°.
