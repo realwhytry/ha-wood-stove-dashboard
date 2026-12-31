@@ -1,0 +1,81 @@
+name: Dashboard release
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+']
+permissions:
+  contents: read
+defaults:
+  run:
+    shell: bash
+jobs:
+  check:
+    if: github.repository == 'realwhytry/ha-wood-stove-dashboard' && !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      digest: ${{ steps.prepare.outputs.digest }}
+    steps:
+      - name: Check the exact revision on main
+        run: |
+          git clone --quiet "https://github.com/$GITHUB_REPOSITORY.git" source
+          cd source
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git checkout --quiet --detach "$GITHUB_SHA"
+          python3 -m venv "$RUNNER_TEMP/checks"
+          source "$RUNNER_TEMP/checks/bin/activate"
+          python3 -m pip install --quiet PyYAML==6.0.3
+          npm run check
+          python3 tests/check-probe.py
+          git diff --exit-code
+      - name: Validate the release notes and package the modules
+        id: prepare
+        working-directory: source
+        run: |
+          tag="$GITHUB_REF_NAME"
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            tag=$(awk '/^## / {print $2; exit}' CHANGELOG.md)
+          fi
+          python3 .github/prepare-release.py "$tag" "$RUNNER_TEMP/bundle"
+          cd "$RUNNER_TEMP/bundle"
+          sha256sum -- *.zip notes.md title.txt
+          echo "digest=$(sha256sum -- *.zip notes.md title.txt | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: check
+    if: github.ref_type == 'tag' && github.event.created && github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    concurrency: dashboard-publication
+    permissions:
+      contents: write
+    steps:
+      - name: Rebuild the checked download and compare it with the test job
+        env:
+          DIGEST: ${{ needs.check.outputs.digest }}
+        run: |
+          git clone --quiet "https://github.com/$GITHUB_REPOSITORY.git" source
+          cd source
+          test "$(git rev-parse "refs/tags/$GITHUB_REF_NAME^{commit}")" = "$GITHUB_SHA"
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git checkout --quiet --detach "$GITHUB_SHA"
+          python3 .github/prepare-release.py "$GITHUB_REF_NAME" "$RUNNER_TEMP/bundle"
+          cd "$RUNNER_TEMP/bundle"
+          test "$(sha256sum -- *.zip notes.md title.txt | sha256sum | cut -d' ' -f1)" = "$DIGEST"
+      - name: Publish a new version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd "$RUNNER_TEMP/bundle"
+          latest=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+          [[ "$latest" =~ ^v[1-9][0-9]*$ && "$GITHUB_REF_NAME" =~ ^v[1-9][0-9]*$ ]]
+          test "${GITHUB_REF_NAME#v}" -gt "${latest#v}"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF_NAME" --jq .sha)" = "$GITHUB_SHA"
+          gh release create "$GITHUB_REF_NAME" "wood-stove-dashboard-$GITHUB_REF_NAME.zip" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --latest --title "$(cat title.txt)" --notes-file notes.md
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$GITHUB_REF_NAME"
+          asset="wood-stove-dashboard-$GITHUB_REF_NAME.zip"
+          digest=$(sha256sum "$asset" | cut -d' ' -f1)
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" |
+            jq -e --arg name "$asset" --arg hash "sha256:$digest" \
+              '(.draft == false and .prerelease == false) and any(.assets[]; .name == $name and .state == "uploaded" and .digest == $hash)'

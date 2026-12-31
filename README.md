@@ -2,7 +2,7 @@
 
 A dark-glass Home Assistant dashboard view, companion HA package, and ESPHome thermocouple config for tracking wood stove flue temperatures and daily creosote hot burns. Written so you can go from no smart-home setup at all to checking your stove on your phone at home or away.
 
-[Release notes](CHANGELOG.md) · See which flue changes reach Home Assistant immediately, why the chart changed and how to upgrade.
+[Download the latest version](https://github.com/realwhytry/ha-wood-stove-dashboard/releases/latest) · [Past releases and upgrade instructions](https://github.com/realwhytry/ha-wood-stove-dashboard/releases) · [Changelog](CHANGELOG.md)
 
 - Already running Home Assistant? Jump to [Quick start](#quick-start-existing-home-assistant-users).
 - Starting from scratch? Follow the [Zero-to-Dashboard Guide](#zero-to-dashboard-guide-starting-from-scratch).
@@ -298,6 +298,12 @@ PRs and issues are very welcome. Especially helpful contributions:
 - **Home Assistant Blueprints** for the hot-burn counter, burn-day logger, and over-fire phone alert
 
 When editing files under `src/` or `config.json`, run `npm run build && npm run check` before opening a PR so the committed YAMLs stay in sync.
+
+### Publishing a dashboard update
+
+Use the next whole dashboard version for the resource URL and the Git tag. Start [CHANGELOG.md](CHANGELOG.md) with a section like `## v14 · Short title`. Describe what people will notice in plain language. Under `### Updating from v13`, name the ZIP, list the files to replace, give the exact resource URL and say whether the view, package or firmware needs updating. Use the v13 entry as an example.
+
+Push the tested update to `main` and check the **Dashboard release** run. It validates the notes and prepares a ZIP of the dashboard modules. Once it passes, the repository owner can push an annotated tag for that commit (for example, `git tag -a v14 -m "Dashboard v14" <commit>` and `git push origin v14`). GitHub publishes the notes and ZIP for the new version. Check the public download before announcing it.
 
 ## License
 

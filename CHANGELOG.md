@@ -1,11 +1,27 @@
 # Release notes
 
-## December 31, 2026 · Faster chart loading on phones
+## v13 · Faster chart loading on phones
 
-- Quick returns keep the graph, two-minute trend and time in range visible while the card catches up on missing readings.
-- Closely spaced wake and reconnect events share a history request. The 6-hour and 24-hour tabs reuse the same statistics.
-- The card remembers your last tab and can show a saved graph while Home Assistant reloads the readings. Graph previews expire after 15 minutes.
-- **Updating from v12** — Copy all five JavaScript files from `dashboard/` into `/config/www/`, including the new `stove-history.js` and `stove-cache.js`. Change the existing module resource to `/local/stove-trace.js?v=13` and reload the browser. The view, package and firmware can stay as they are.
+December 31, 2026
+
+The wood stove chart opens faster on your phone. When you switch away and come back, you can keep reading the graph while it catches up.
+
+### What changed
+
+- On a quick return, the graph, two-minute trend and time in range stay visible. The dashboard asks Home Assistant for just the recent readings it needs.
+- The 6-hour and 24-hour views share the same readings, so switching between them takes fewer requests.
+- The dashboard remembers your last tab. After a restart, it can show a graph saved less than 15 minutes ago while fresh readings load. The current temperature always comes from the sensor.
+
+### Updating from v12
+
+1. Download [**wood-stove-dashboard-v13.zip**](https://github.com/realwhytry/ha-wood-stove-dashboard/releases/download/v13/wood-stove-dashboard-v13.zip) and unzip it.
+2. Copy all five JavaScript files into `/config/www/`, replacing the previous copies. The two new files are `stove-history.js` and `stove-cache.js`.
+3. In Home Assistant, open **Settings → Dashboards → ⋮ → Resources**. Edit the existing wood stove resource and set its URL to `/local/stove-trace.js?v=13`. Keep **JavaScript module** selected.
+4. Reload the dashboard. If you use the phone app, close it completely and reopen it.
+
+Your existing dashboard view, Home Assistant package and probe firmware can stay as they are.
+
+[First-time setup and installation guide](https://github.com/realwhytry/ha-wood-stove-dashboard/blob/v13/README.md)
 
 ## December 18, 2026 · Accurate cooling trace across slow cooldowns and turns
 
